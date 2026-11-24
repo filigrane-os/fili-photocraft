@@ -66,6 +66,9 @@ pub mod qobject {
         #[cxx_name = "openPath"]
         fn open_path(self: &Fili, path: &QString);
         #[qinvokable]
+        #[cxx_name = "recentFiles"]
+        fn recent_files(self: &Fili) -> QString;
+        #[qinvokable]
         #[cxx_name = "askLia"]
         fn ask_lia(self: &Fili);
         #[qinvokable]
@@ -207,6 +210,27 @@ fn state_dir() -> PathBuf {
     PathBuf::from(std::env::var("XDG_STATE_HOME").unwrap_or_else(|_| format!("{home}/.local/state"))).join("filigrane")
 }
 
+/// The images opened last, newest first, in `recent.json` of the state folder of the application
+fn recent_path() -> PathBuf {
+    state_dir().join("fili-photocraft").join("recent.json")
+}
+
+fn read_recent() -> Vec<String> {
+    std::fs::read_to_string(recent_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn remember_recent(path: &str) {
+    let mut list = read_recent();
+    list.retain(|p| p != path);
+    list.insert(0, path.to_string());
+    list.truncate(12);
+    let file = recent_path();
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(file, serde_json::to_string(&list).unwrap_or_default());
+}
+
 fn read_light() -> bool {
     std::fs::read_to_string(state_dir().join("theme")).map(|t| t.trim() == "light").unwrap_or(false)
 }
@@ -343,6 +367,12 @@ impl qobject::Fili {
 
     pub fn clear_logs(&self) {
         crate::logs::clear();
+    }
+
+    /// The files opened last (newest first) as JSON, the ones that are gone left out
+    pub fn recent_files(&self) -> QString {
+        let list: Vec<String> = read_recent().into_iter().filter(|p| std::path::Path::new(p).is_file()).collect();
+        QString::from(&serde_json::to_string(&list).unwrap_or_else(|_| "[]".into()))
     }
 
     pub fn open_path(&self, path: &QString) {
@@ -569,6 +599,7 @@ impl qobject::PhotoCanvas {
         let path = path.strip_prefix("file://").unwrap_or(&path).to_string();
         let result = self.as_mut().rust_mut().doc.open(std::path::Path::new(&path));
         if result.is_ok() {
+            remember_recent(&path);
             let detail = self.doc.detail();
             let (w, h) = (detail["width"].as_f64().unwrap_or(0.0), detail["height"].as_f64().unwrap_or(0.0));
             let mut r = self.as_mut().rust_mut();

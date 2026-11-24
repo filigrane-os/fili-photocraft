@@ -27,6 +27,7 @@ ApplicationWindow {
 
     // The tool in hand (the tool strip), and the label of what the pointer rests on (FiliToolStrip asks the window to draw it)
     property string tool: "move"
+    Component.onCompleted: refreshRecent()
     property int propertiesTab: 0
     property int layersTab: 0
     property int topTab: 0
@@ -568,6 +569,24 @@ ApplicationWindow {
     function hideTip(item) { tipText = ""; }
     // The blend modes of the layer menu, in Photoshop order (the engine reads the labels)
     readonly property var blendModes: ["Normal", "Dissolve", "Darken", "Multiply", "Color Burn", "Linear Burn", "Darker Color", "Lighten", "Screen", "Color Dodge", "Linear Dodge (Add)", "Lighter Color", "Overlay", "Soft Light", "Hard Light", "Vivid Light", "Linear Light", "Pin Light", "Hard Mix", "Difference", "Exclusion", "Subtract", "Divide", "Hue", "Saturation", "Color", "Luminosity"].map(n => ({ label: Fili.tr(n), value: n }))
+    // The open documents (tabs): the engine's `session.inspect`, re-read whenever the document list or a revision changes
+    readonly property var sessionInfo: { canvas.layers; try { return JSON.parse(canvas.ask("session.inspect", "{}")); } catch (e) { return { active: 0, documents: [] }; } }
+    readonly property var activeDocument: sessionInfo.documents && sessionInfo.documents.length > sessionInfo.active ? sessionInfo.documents[sessionInfo.active] : null
+    property var recentFiles: []
+    function refreshRecent() { try { recentFiles = JSON.parse(Fili.recentFiles()); } catch (e) { recentFiles = []; } }
+    function openFile(path) { canvas.open("file://" + path); refreshRecent(); canvas.zoomFit(); }
+    function activateDocument(i) { canvas.run("document.activate", JSON.stringify({ document: i })); canvas.zoomFit(); }
+    function closeDocument(i) {
+        if (i !== undefined && i !== sessionInfo.active) canvas.run("document.activate", JSON.stringify({ document: i }));
+        canvas.run("file.close", JSON.stringify({ save: "discard" }));
+        if (canvas.loaded) canvas.zoomFit();
+    }
+    // Save: replaces the file the document came from (after a question), or asks for a name when it has none
+    function saveDocument() {
+        const d = activeDocument;
+        if (!d) return;
+        if (d.path) saveConfirm.open(); else saveDialog.open();
+    }
     // Layer styles: the parameters of each effect the editor shows. `path` reads the value in the effect data of `layer.layerStyle` (dots go
     // into sub-objects), `scale` turns it into the unit the command takes; `def` is used when the effect does not have it.
     readonly property var effectSpecs: ({
@@ -694,10 +713,65 @@ ApplicationWindow {
         }
     }
     // END generated dialogs items
+    FiliDialog {
+        id: saveConfirm
+        title: Fili.tr("Save")
+        confirmLabel: Fili.tr("Replace")
+        cardWidth: 420
+        onAccepted: win.runCommand("file.saveACopy", { path: win.activeDocument.path, overwrite: true })
+        Text {
+            width: parent ? parent.width : 380
+            wrapMode: Text.Wrap
+            text: Fili.tr("Replace the file with the document as it is now?") + "\n" + (win.activeDocument ? win.activeDocument.path : "")
+            font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text
+        }
+    }
+    FiliDialog {
+        id: recentDialog
+        title: Fili.tr("Open Recent")
+        showButtons: false
+        cardWidth: 460
+        Column {
+            width: parent ? parent.width : 420
+            spacing: 2
+            Text { visible: win.recentFiles.length === 0; text: Fili.tr("No recent file"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+            Repeater {
+                model: win.recentFiles
+                FiliSidebarRow {
+                    required property string modelData
+                    width: parent.width
+                    label: modelData.split("/").pop()
+                    onClicked: { recentDialog.close(); win.openFile(modelData); }
+                }
+            }
+        }
+    }
+    FileDialog {
+        id: quickExportDialog
+        title: Fili.tr("Quick Export")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["PNG (*.png)", "JPEG (*.jpg *.jpeg)", "WebP (*.webp)", "TIFF (*.tif *.tiff)"]
+        onAccepted: win.runCommand("file.export.quickExport", { path: decodeURIComponent(selectedFile.toString().replace("file://", "")) })
+    }
+    FileDialog {
+        id: saveWebDialog
+        title: Fili.tr("Save for Web")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["PNG (*.png)", "JPEG (*.jpg *.jpeg)", "GIF (*.gif)", "WebP (*.webp)"]
+        onAccepted: {
+            const path = decodeURIComponent(selectedFile.toString().replace("file://", "")), ext = path.split(".").pop().toLowerCase();
+            win.runCommand("file.export.saveForWebLegacy", { path: path, format: ext === "jpg" || ext === "jpeg" ? "jpeg" : ext === "gif" ? "gif" : ext === "webp" ? "webp" : "png24" });
+        }
+    }
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: drop => { drop.urls.forEach(u => win.openFile(decodeURIComponent(u.toString().replace("file://", "")))); }
+    }
     FileDialog {
         id: openDialog
         title: Fili.tr("Open Image")
-        onAccepted: canvas.open(selectedFile.toString())
+        onAccepted: win.openFile(decodeURIComponent(selectedFile.toString().replace("file://", "")))
     }
 
     FiliAboutCard {
@@ -919,6 +993,12 @@ ApplicationWindow {
         "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
+        "open-file": { on: () => true, run: (path) => win.openFile(path) },
+        "file-save": { on: () => canvas.loaded, run: () => win.saveDocument() },
+        "file-open-recent": { on: () => true, run: () => { win.refreshRecent(); recentDialog.open(); } },
+        "file-close-document": { on: () => canvas.loaded, run: () => win.closeDocument() },
+        "file-quick-export": { on: () => canvas.loaded, run: () => quickExportDialog.open() },
+        "file-save-web": { on: () => canvas.loaded, run: () => saveWebDialog.open() },
         "close": { on: () => true, run: () => Qt.quit() }
     })
     function runAction(name, arg) {
@@ -934,7 +1014,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -959,7 +1039,8 @@ ApplicationWindow {
     Shortcut { sequence: "Escape"; enabled: win.xform !== null; onActivated: win.xformCancel() }
     Shortcut { sequence: "Ctrl+Z"; onActivated: win.runAction("undo") }
     Shortcut { sequence: "Ctrl+Shift+Z"; onActivated: win.runAction("redo") }
-    Shortcut { sequence: "Ctrl+W"; onActivated: win.runAction("close") }
+    Shortcut { sequence: "Ctrl+W"; onActivated: win.runAction(canvas.loaded ? "file-close-document" : "close") }
+    Shortcut { sequence: "Ctrl+S"; onActivated: win.runAction("file-save") }
     Shortcut { sequence: "Ctrl+Q"; onActivated: win.runAction("close") }
     Shortcut { sequence: "Ctrl+O"; onActivated: win.runAction("open") }
     Shortcut { sequence: "Ctrl+0"; onActivated: win.runAction("zoom-fit") }
@@ -2040,9 +2121,12 @@ ApplicationWindow {
         anchors { left: toolStrip.right; right: panelBar.left; top: optionsBar.bottom }
         height: implicitHeight
         maxTabWidth: 360
-        closable: false
+        closable: true
         detachable: false
-        model: canvas.loaded ? [canvas.title + " @ " + Math.round(canvas.zoom * 100) + "% (RGB/8)"] : []
+        model: canvas.loaded ? win.sessionInfo.documents.map((d, i) => (d.dirty ? "\u2022 " : "") + d.name + (i === win.sessionInfo.active ? " @ " + Math.round(canvas.zoom * 100) + "% (RGB/8)" : "")) : []
+        currentIndex: win.sessionInfo.active
+        onTabClicked: i => { if (i !== win.sessionInfo.active) win.activateDocument(i); }
+        onCloseRequested: i => win.closeDocument(i)
     }
     // Rulers in document pixels along the top and the left of the canvas: a tick every step chosen to be at least 70 px apart
     Repeater {

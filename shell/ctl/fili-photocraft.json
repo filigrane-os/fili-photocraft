@@ -901,9 +901,35 @@
       "name": "transform-cancel"
     },
     {
-      "name": "close",
-      "label": "Close",
+      "name": "open-file",
+      "args": "PATH"
+    },
+    {
+      "name": "file-save",
+      "label": "Save",
+      "keys": "Ctrl+S"
+    },
+    {
+      "name": "file-open-recent",
+      "label": "Open Recent…"
+    },
+    {
+      "name": "file-close-document",
+      "label": "Close Document",
       "keys": "Ctrl+W"
+    },
+    {
+      "name": "file-quick-export",
+      "label": "Quick Export…"
+    },
+    {
+      "name": "file-save-web",
+      "label": "Save for Web…"
+    },
+    {
+      "name": "close",
+      "label": "Quit",
+      "keys": "Ctrl+Q"
     }
   ]
 }

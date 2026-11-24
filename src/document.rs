@@ -19,9 +19,9 @@ impl Document {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let opened = photocraft_io::import_file(&name, path, &photocraft_io::ImportOptions::default(), &photocraft_raster::Interrupt::NONE)
             .map_err(|e| e.to_string())?;
-        let mut session = Session::new();
+        // A second image joins the session as one more tab
+        let session = self.session.get_or_insert_with(Session::new);
         session.add_document(opened.document, Some(path.to_string_lossy().into_owned()));
-        self.session = Some(session);
         Ok(())
     }
 

@@ -21,6 +21,15 @@
           "exec": "fili-photocraft ctl --pid %pid action open"
         },
         {
+          "label": "Open Recent…",
+          "exec": "fili-photocraft ctl --pid %pid action file-open-recent"
+        },
+        {
+          "label": "Save",
+          "keys": "Ctrl+S",
+          "exec": "fili-photocraft ctl --pid %pid action file-save"
+        },
+        {
           "label": "Save a Copy…",
           "keys": "Ctrl+Shift+S",
           "exec": "fili-photocraft ctl --pid %pid action save-copy"
@@ -30,11 +39,24 @@
           "exec": "fili-photocraft ctl --pid %pid action export-layers"
         },
         {
+          "label": "Quick Export…",
+          "exec": "fili-photocraft ctl --pid %pid action file-quick-export"
+        },
+        {
+          "label": "Save for Web…",
+          "exec": "fili-photocraft ctl --pid %pid action file-save-web"
+        },
+        {
           "sep": true
         },
         {
-          "label": "Close",
+          "label": "Close Document",
           "keys": "Ctrl+W",
+          "exec": "fili-photocraft ctl --pid %pid action file-close-document"
+        },
+        {
+          "label": "Quit",
+          "keys": "Ctrl+Q",
           "exec": "fili-photocraft ctl --pid %pid action close"
         }
       ]

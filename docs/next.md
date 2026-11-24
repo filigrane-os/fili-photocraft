@@ -70,8 +70,10 @@ Code:
    and parameters (`layer.smartFilter.setParams|setVisible|move`), warps, stack modes, Camera RAW-style develop.
 9. **Selection**: marching ants done (edges of the mask, black/white dashes), Quick Mask (Q, Select menu; painting goes to `target: quickMask`),
    Save/Load Selection (Select menu and Channels panel). Select and Mask workspace: not done (Refine Edge dialog only).
-10. **Open/save**: Save (overwrite the opened file, with a confirmation), several documents (tabs, `file.openAs`), recent files,
-    drag and drop between documents, export presets (`file.export.presets.*`), Save for Web, `photocraft-cli batch` entry.
+10. **Open/save**: done: tabs for several documents (open adds a tab, switch, close; Ctrl+W closes the tab, Ctrl+Q quits), File > Save (confirms
+    then replaces the file, Save a Copy asks for a name), Open Recent (dialog; list kept in `recent.json` of the state folder), drop files on the
+    window, Quick Export and Save for Web (format from the extension). Not done: drag and drop of layers between documents, export presets
+    (`file.export.presets.*`), `photocraft-cli batch` entry. Note: `file.saveACopy` with overwrite does not clear the dirty dot.
 11. **Settings** (`~/.config/filigrane/fili-photocraft.toml` and a "Settings…" menu entry): default brush, units, rulers, autosave.
     Only create it when there is a real setting.
 12. **Header/footer**: the footer follows `fili-theme footer`; there is no header (the options bar replaces it); decide if the header
