@@ -220,7 +220,7 @@ lab["select-quick-mask"]=("Edit in Quick Mask Mode","Q")
 lab["select-transform"]=("Transform Selection",None)
 lab["select-refine-edge"]=("Select and Mask…",None)
 # Hand-written actions of the File menu (their code is in Main.qml, outside the generated blocks)
-for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("filter-camera-raw","Camera Raw Filter…",None),("edit-warp","Warp…",None),("edit-puppet-warp","Puppet Warp",None),("edit-perspective-warp","Perspective Warp",None),("layer-duplicate-new","Duplicate Layer to New Document",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
+for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("filter-camera-raw","Camera Raw Filter…",None),("edit-warp","Warp…",None),("edit-puppet-warp","Puppet Warp",None),("edit-perspective-warp","Perspective Warp",None),("layer-duplicate-new","Duplicate Layer to New Document",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("open-autosaved","Open Autosaved…",None),("ruler-units","Ruler Units",None),("file-close-document","Close Document","Ctrl+W")]:
     lab[a_]=(l_,k_)
 lab["layer-smart-replace"]=("Replace Contents…",None)
 lab["layer-smart-export"]=("Export Contents…",None)
@@ -240,7 +240,7 @@ menus={x['label']:x for x in m['menus']}
 # File
 open_e=[e for e in menus['File']['children'] if 'action open' in e.get('exec','')][0]
 close_e=[e for e in menus['File']['children'] if 'action close' in e.get('exec','')][0]
-menus['File']['children']=[mk("file-new"),open_e,mk("file-open-recent"),SEP,mk("file-save"),mk("save-copy"),mk("export-layers"),mk("file-export-as"),mk("file-quick-export"),mk("file-save-web"),SEP,mk("file-batch"),mk("settings"),SEP,mk("file-close-document"),close_e]
+menus['File']['children']=[mk("file-new"),open_e,mk("file-open-recent"),mk("open-autosaved"),SEP,mk("file-save"),mk("save-copy"),mk("export-layers"),mk("file-export-as"),mk("file-quick-export"),mk("file-save-web"),SEP,mk("file-batch"),mk("settings"),SEP,mk("file-close-document"),close_e]
 undo=[e for e in menus['Edit']['children'] if 'action undo' in e.get('exec','')][0]; redo=[e for e in menus['Edit']['children'] if 'action redo' in e.get('exec','')][0]
 menus['Edit']['children']=[undo,redo,SEP]+[mk(a) for a in ["edit-cut","edit-copy","edit-copy-merged","edit-paste","edit-paste-in-place","edit-clear"]]+[SEP]+[mk(a) for a in ["edit-fill-foreground","edit-fill-background","edit-stroke","edit-content-aware-fill"]]+[SEP,mk("edit-free-transform"),mk("edit-transform-numeric"),mk("edit-warp"),mk("edit-puppet-warp"),mk("edit-perspective-warp"),SEP,sub("History",["history-step-backward","history-step-forward",None,"history-new-snapshot","history-clear"])]
 image={"label":"Image","children":[sub("Mode",["image-mode-rgb","image-mode-grayscale","image-mode-cmyk","image-mode-lab",None,"image-bits-eight","image-bits-sixteen"]),SEP,

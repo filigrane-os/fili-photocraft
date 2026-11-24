@@ -25,6 +25,10 @@
           "exec": "fili-photocraft ctl --pid %pid action file-open-recent"
         },
         {
+          "label": "Open Autosaved…",
+          "exec": "fili-photocraft ctl --pid %pid action open-autosaved"
+        },
+        {
           "sep": true
         },
         {
@@ -592,6 +596,10 @@
           "exec": "fili-photocraft ctl --pid %pid action layer-duplicate-new"
         },
         {
+          "label": "Duplicate Layer to New Document",
+          "exec": "fili-photocraft ctl --pid %pid action layer-duplicate-new"
+        },
+        {
           "label": "Show or Hide Layer",
           "exec": "fili-photocraft ctl --pid %pid action toggle-layer"
         },
@@ -927,6 +935,10 @@
           "label": "Rulers",
           "keys": "Ctrl+R",
           "exec": "fili-photocraft ctl --pid %pid action view-rulers"
+        },
+        {
+          "label": "Ruler Units",
+          "exec": "fili-photocraft ctl --pid %pid action ruler-units"
         },
         {
           "label": "Zoom In",

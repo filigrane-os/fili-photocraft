@@ -72,6 +72,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "runBatch"]
         fn run_batch(self: &Fili, actions: &QString, input: &QString, output: &QString, format: &QString, quality: i32) -> bool;
+        // The folder of the autosaved copies (created when asked)
+        #[qinvokable]
+        #[cxx_name = "autosaveDir"]
+        fn autosave_dir(self: &Fili) -> QString;
         // Opens ~/.config/filigrane/fili-photocraft.toml (a commented one is written the first time)
         #[qinvokable]
         #[cxx_name = "openSettings"]
@@ -416,6 +420,12 @@ impl qobject::Fili {
         true
     }
 
+    pub fn autosave_dir(&self) -> QString {
+        let dir = state_dir().join("fili-photocraft").join("autosave");
+        let _ = std::fs::create_dir_all(&dir);
+        QString::from(&dir.display().to_string())
+    }
+
     pub fn open_settings(&self) {
         // The file is optional: a first opening writes a commented one so that there is something to edit
         let file = crate::theme::path();
@@ -425,7 +435,7 @@ impl qobject::Fili {
             }
             let _ = std::fs::write(
                 &file,
-                "# PhotoCraft settings (optional). The theme keys live in [theme], see ~/.config/filigrane/theme.toml.\n\n[brush]\n# Starting values of the painting tools\n# size = 24        # pixels, 1 to 200\n# hardness = 80    # percent\n# opacity = 100    # percent\n# flow = 100       # percent\n\n[view]\n# Rulers along the top and the left of the image (View > Rulers)\n# rulers = true\n",
+                "# PhotoCraft settings (optional). The theme keys live in [theme], see ~/.config/filigrane/theme.toml.\n\n[brush]\n# Starting values of the painting tools\n# size = 24        # pixels, 1 to 200\n# hardness = 80    # percent\n# opacity = 100    # percent\n# flow = 100       # percent\n\n[view]\n# Rulers along the top and the left of the image (View > Rulers)\n# rulers = true\n# units = \"px\"   # rulers in px, in, cm or mm\n\n[autosave]\n# A copy of the document in hand is saved this often (minutes) in ~/.local/state/filigrane/fili-photocraft/autosave; 0 or absent: off\n# minutes = 5\n",
             );
         }
         spawn_quiet(std::process::Command::new("xdg-open").arg(file));

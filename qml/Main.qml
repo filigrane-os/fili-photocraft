@@ -37,6 +37,10 @@ ApplicationWindow {
         if (flow !== null) brushFlow = flow / 100;
         const rulers = String(Fili.setting("view", "rulers"));
         if (rulers === "true" || rulers === "false") showRulers = rulers === "true";
+        const auto = num("autosave", "minutes", 0, 240);
+        if (auto !== null) autosaveMinutes = Math.round(auto);
+        const unit = String(Fili.setting("view", "units"));
+        if (["px", "in", "cm", "mm"].indexOf(unit) >= 0) rulerUnit = unit;
     }
     Component.onCompleted: { refreshRecent(); applySettings(); }
     property int propertiesTab: 0
@@ -1117,6 +1121,12 @@ ApplicationWindow {
         onAccepted: win[target] = decodeURIComponent(selectedFolder.toString().replace("file://", ""))
     }
     FileDialog {
+        id: autosavedDialog
+        title: Fili.tr("Open Autosaved")
+        nameFilters: ["PhotoCraft (*.pcraft)"]
+        onAccepted: win.openFile(decodeURIComponent(selectedFile.toString().replace("file://", "")))
+    }
+    FileDialog {
         id: quickExportDialog
         title: Fili.tr("Quick Export")
         fileMode: FileDialog.SaveFile
@@ -1426,6 +1436,9 @@ ApplicationWindow {
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
         "pick-color": { on: () => true, run: (c) => win.pickColor(c, hex => { win.brushColor = hex; }) },
+        "ruler-units": { on: () => true, run: (u) => { const list = ["px", "in", "cm", "mm"]; win.rulerUnit = list.indexOf(u) >= 0 ? u : list[(list.indexOf(win.rulerUnit) + 1) % list.length]; } },
+        "autosave-now": { on: () => canvas.loaded, run: () => win.autosaveNow() },
+        "open-autosaved": { on: () => true, run: () => { autosavedDialog.currentFolder = "file://" + Fili.autosaveDir(); autosavedDialog.open(); } },
         "view-rulers": { on: () => true, run: () => { win.showRulers = !win.showRulers; } },
         "settings": { on: () => true, run: () => Fili.openSettings() },
         "open-file": { on: () => true, run: (path) => win.openFile(path) },
@@ -1465,7 +1478,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, rawItems: rawDialog.visible ? rawItemsList.length : 0, puppet: puppet ? puppet.pins.map(p => JSON.parse(canvas.toItem(p.dst[0], p.dst[1]))) : null, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, autosave: autosaveMinutes, rulerUnit: rulerUnit, rawItems: rawDialog.visible ? rawItemsList.length : 0, puppet: puppet ? puppet.pins.map(p => JSON.parse(canvas.toItem(p.dst[0], p.dst[1]))) : null, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -1678,6 +1691,20 @@ ApplicationWindow {
     // The strip of panel icons (PhotoCraft): a click shows the panel, a click on the one in view hides the dock
     // Rulers along the top and the left of the image (View > Rulers, `[view] rulers` of fili-photocraft.toml)
     property bool showRulers: true
+    // Autosave: `[autosave] minutes` of fili-photocraft.toml; a copy of the changed document in hand goes to the autosave folder
+    property int autosaveMinutes: 0
+    function autosaveNow() {
+        const d = activeDocument;
+        if (!d || !d.dirty) return false;
+        const base = String(d.name).replace(/\.[^.]*$/, "").replace(/[\/\\]/g, "_");
+        canvas.run("file.saveACopy", JSON.stringify({ path: Fili.autosaveDir() + "/" + base + ".pcraft", overwrite: true }));
+        return true;
+    }
+    Timer { interval: Math.max(1, win.autosaveMinutes) * 60000; repeat: true; running: win.autosaveMinutes > 0 && canvas.loaded; onTriggered: win.autosaveNow() }
+    // Ruler units: pixels, inches, centimetres or millimetres (the resolution of the document gives the size of one); `[view] units`
+    property string rulerUnit: "px"
+    readonly property real docDpi: { canvas.layers; try { const r = JSON.parse(canvas.ask("document.inspect", "{}")).resolution; return r > 0 ? r : 72; } catch (e) { return 72; } }
+    readonly property real pxPerUnit: rulerUnit === "in" ? docDpi : rulerUnit === "cm" ? docDpi / 2.54 : rulerUnit === "mm" ? docDpi / 25.4 : 1
     readonly property int rulerSize: showRulers ? 18 : 0
     property bool dockOpen: true
     // Window > panel: shows the dock with that panel in view
@@ -2671,6 +2698,7 @@ ApplicationWindow {
             height: modelData ? win.rulerSize : canvasArea.height
             visible: canvas.loaded && win.showRulers
             Connections { target: canvas; function onViewKeyChanged() { ruler.requestPaint(); } }
+            Connections { target: win; function onRulerUnitChanged() { ruler.requestPaint(); } }
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onVisibleChanged: requestPaint()
@@ -2681,29 +2709,30 @@ ApplicationWindow {
                 c.fillRect(0, 0, width, height);
                 const horizontal = modelData, zoom = canvas.zoom;
                 if (!canvas.loaded || zoom <= 0) return;
-                const origin = JSON.parse(canvas.toDoc(0, 0))[horizontal ? 0 : 1];
+                const pu = win.pxPerUnit, origin = JSON.parse(canvas.toDoc(0, 0))[horizontal ? 0 : 1] / pu, scale = zoom * pu;
                 const length = horizontal ? width : height;
-                const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
-                const step = steps.find(v => v * zoom >= 70) ?? 10000;
+                const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+                const step = steps.find(v => v * scale >= 70 && (win.rulerUnit !== "px" || v >= 1)) ?? 10000;
                 const minor = step / 5;
+                const label = d => win.rulerUnit === "px" ? String(Math.round(d)) : String(Math.round(d * 100) / 100);
                 c.strokeStyle = FiliTheme.muted.toString();
                 c.fillStyle = FiliTheme.textSecondary.toString();
                 c.font = "9px sans-serif";
                 c.lineWidth = 1;
                 c.beginPath();
-                for (let d = Math.floor(origin / minor) * minor; (d - origin) * zoom < length; d += minor) {
-                    const p = Math.round((d - origin) * zoom) + 0.5;
+                for (let d = Math.floor(origin / minor) * minor; (d - origin) * scale < length; d += minor) {
+                    const p = Math.round((d - origin) * scale) + 0.5;
                     if (p < 0) continue;
                     const major = Math.abs(d / step - Math.round(d / step)) < 1e-6;
                     const len = major ? win.rulerSize : 5;
                     if (horizontal) { c.moveTo(p, win.rulerSize - len); c.lineTo(p, win.rulerSize); } else { c.moveTo(win.rulerSize - len, p); c.lineTo(win.rulerSize, p); }
                 }
                 c.stroke();
-                for (let d = Math.ceil(origin / step) * step; (d - origin) * zoom < length; d += step) {
-                    const p = (d - origin) * zoom;
+                for (let d = Math.ceil(origin / step) * step; (d - origin) * scale < length; d += step) {
+                    const p = (d - origin) * scale;
                     if (p < 0) continue;
-                    if (horizontal) c.fillText(String(Math.round(d)), p + 3, 9);
-                    else { c.save(); c.translate(9, p + 3); c.rotate(-Math.PI / 2); c.textAlign = "right"; c.fillText(String(Math.round(d)), 0, 0); c.restore(); }
+                    if (horizontal) c.fillText(label(d), p + 3, 9);
+                    else { c.save(); c.translate(9, p + 3); c.rotate(-Math.PI / 2); c.textAlign = "right"; c.fillText(label(d), 0, 0); c.restore(); }
                 }
             }
         }

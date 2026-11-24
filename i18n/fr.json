@@ -367,5 +367,8 @@
   "Roundness": "Arrondi",
   "Feather": "Contour progressif",
   "Shadows tint": "Teinte des ombres",
-  "Luminance": "Luminance"
+  "Luminance": "Luminance",
+  "Ruler Units": "Unités des règles",
+  "Open Autosaved": "Ouvrir une copie de récupération",
+  "Open Autosaved…": "Ouvrir une copie de récupération…"
 }

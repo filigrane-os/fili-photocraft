@@ -992,6 +992,18 @@
       "args": "[COLOR]"
     },
     {
+      "name": "ruler-units",
+      "label": "Ruler Units",
+      "args": "[UNIT]"
+    },
+    {
+      "name": "autosave-now"
+    },
+    {
+      "name": "open-autosaved",
+      "label": "Open Autosaved…"
+    },
+    {
       "name": "view-rulers",
       "label": "Rulers",
       "keys": "Ctrl+R"
