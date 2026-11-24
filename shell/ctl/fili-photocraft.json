@@ -922,6 +922,9 @@
       "args": "PATH"
     },
     {
+      "name": "save-confirm"
+    },
+    {
       "name": "file-save",
       "label": "Save",
       "keys": "Ctrl+S"

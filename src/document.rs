@@ -44,6 +44,13 @@ impl Document {
         session.execute(id, params).map_err(|e| e.to_string())
     }
 
+    /// The document in hand is the one on disk now: its tab loses the "changed" mark
+    pub fn mark_saved(&mut self) {
+        if let Some(state) = self.session.as_mut().and_then(|s| s.active_mut()) {
+            state.saved_revision = state.revision;
+        }
+    }
+
     pub fn undo(&mut self) -> bool {
         self.session.as_mut().is_some_and(|s| s.undo())
     }

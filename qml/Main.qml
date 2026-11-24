@@ -731,7 +731,7 @@ ApplicationWindow {
         title: Fili.tr("Save")
         confirmLabel: Fili.tr("Replace")
         cardWidth: 420
-        onAccepted: win.runCommand("file.saveACopy", { path: win.activeDocument.path, overwrite: true })
+        onAccepted: canvas.saveInPlace(win.activeDocument.path)
         Text {
             width: parent ? parent.width : 380
             wrapMode: Text.Wrap
@@ -1051,6 +1051,7 @@ ApplicationWindow {
         "view-rulers": { on: () => true, run: () => { win.showRulers = !win.showRulers; } },
         "settings": { on: () => true, run: () => Fili.openSettings() },
         "open-file": { on: () => true, run: (path) => win.openFile(path) },
+        "save-confirm": { on: () => saveConfirm.visible, run: () => saveConfirm.accept() },
         "file-save": { on: () => canvas.loaded, run: () => win.saveDocument() },
         "file-open-recent": { on: () => true, run: () => { win.refreshRecent(); recentDialog.open(); } },
         "file-close-document": { on: () => canvas.loaded, run: () => win.closeDocument() },
@@ -1071,7 +1072,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, rulers: showRulers, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {

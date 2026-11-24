@@ -125,6 +125,10 @@ pub mod qobject {
         // Runs a command of the engine: its id and its parameters as JSON
         #[qinvokable]
         fn run(self: Pin<&mut PhotoCanvas>, id: &QString, params: &QString);
+        // Writes the document over its own file and marks it as saved
+        #[qinvokable]
+        #[cxx_name = "saveInPlace"]
+        fn save_in_place(self: Pin<&mut PhotoCanvas>, path: &QString);
         // The curve of the engine through these points ([[input, output], …] 0..255): 129 outputs 0..1 at evenly spaced inputs, JSON
         #[qinvokable]
         #[cxx_name = "curveSamples"]
@@ -640,6 +644,12 @@ impl qobject::PhotoCanvas {
         let result = serde_json::from_str(&params.to_string())
             .map_err(|e| e.to_string())
             .and_then(|p| self.as_mut().rust_mut().doc.execute(&id.to_string(), p));
+        self.refresh(result.err());
+    }
+
+    pub fn save_in_place(mut self: Pin<&mut Self>, path: &QString) {
+        let params = serde_json::json!({ "path": path.to_string(), "overwrite": true });
+        let result = self.as_mut().rust_mut().doc.execute("file.saveACopy", params).map(|_| self.as_mut().rust_mut().doc.mark_saved());
         self.refresh(result.err());
     }
 
