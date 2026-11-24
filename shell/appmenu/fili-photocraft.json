@@ -107,9 +107,13 @@
           "sep": true
         },
         {
-          "label": "Free Transform…",
+          "label": "Free Transform",
           "keys": "Ctrl+T",
           "exec": "fili-photocraft ctl --pid %pid action edit-free-transform"
+        },
+        {
+          "label": "Transform…",
+          "exec": "fili-photocraft ctl --pid %pid action edit-transform-numeric"
         },
         {
           "sep": true

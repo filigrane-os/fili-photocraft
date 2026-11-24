@@ -53,8 +53,8 @@ Code:
 1. **Edit a shape**: Properties has a Shape section (fill/stroke from the foreground colour or none, stroke width, radius, sides, star
    ratio through `shape.edit`), written 2026-11-24 but **not yet seen on a capture** (check it live). Still open: the same live
    parameters as options of the shape tools, a colour picker per paint.
-2. **Transform on screen**: Free Transform is only a dialog (scale, rotate, move). A box with handles over the layer
-   (`edit.transform` with `quad`), also for the selection (`select.transformSelection`).
+2. **Transform on screen**: done 2026-11-24 (Edit > Free Transform, Ctrl+T: box with 8 handles, drag inside moves, just outside a corner
+   rotates, Enter/Escape; the numeric dialog is Edit > Transform…). Not yet done for the selection (`select.transformSelection`).
 3. **Move > Show Transform Controls** (the checkbox PhotoCraft has in the move options).
 4. **Text**: a character/paragraph panel (`type.setStyle`: size, tracking, leading, alignment, colour of the existing layer), paragraph
    text (`box`), text on a path.

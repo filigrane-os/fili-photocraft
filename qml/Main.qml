@@ -101,6 +101,93 @@ ApplicationWindow {
         });
         return out;
     }
+    // On-screen Free Transform (Ctrl+T): a box with handles over the layer; corners and edges scale (Shift keeps the ratio), a drag inside
+    // moves, a drag just outside a corner rotates. Enter applies `edit.transform` with the `quad`, Escape drops the box.
+    // xform = { rect: [x0, y0, x1, y1] (the frame in document pixels), quad: [[x, y] x4] (TL, TR, BR, BL), drag: null | { mode, quad, from, ... } }
+    property var xform: null
+    function startTransform() {
+        let r = null;
+        if (activeLayer && activeLayer.bounds) { const b = activeLayer.bounds; r = [b[0], b[1], b[0] + b[2], b[1] + b[3]]; }
+        if (!r || r[2] <= r[0] || r[3] <= r[1]) return;
+        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null };
+    }
+    function xformCancel() { canvas.endPreview(); xform = null; }
+    function xformApply() {
+        if (!xform) return;
+        const x = xform; canvas.endPreview(); xform = null;
+        canvas.run("edit.transform", JSON.stringify({ rect: x.rect, quad: x.quad }));
+    }
+    function xformItemQuad() { return xform.quad.map(q => JSON.parse(canvas.toItem(q[0], q[1]))); }
+    // The handles in canvas coordinates: 0-3 corners, 4-7 the middle of top, right, bottom, left
+    function xformHandles() {
+        const q = xformItemQuad(), m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        return q.concat([m(q[0], q[1]), m(q[1], q[2]), m(q[2], q[3]), m(q[3], q[0])]);
+    }
+    function xformInside(q, p) {
+        let sign = 0;
+        for (let i = 0; i < 4; i++) {
+            const a = q[i], b = q[(i + 1) % 4], c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+            if (c !== 0) { if (sign !== 0 && (c > 0) !== (sign > 0)) return false; sign = c; }
+        }
+        return true;
+    }
+    function xformPress(e) {
+        const h = xformHandles(), p = [e.x, e.y];
+        let mode = null, best = 9;
+        h.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; mode = i; } });
+        if (mode === null) {
+            if (xformInside(h.slice(0, 4), p)) mode = "move";
+            else if (h.slice(0, 4).some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 36)) mode = "rotate";
+        }
+        if (mode === null) return;
+        const d = JSON.parse(canvas.toDoc(e.x, e.y));
+        xform = Object.assign({}, xform, { drag: { mode: mode, quad: xform.quad, from: d } });
+    }
+    function xformMove(e) {
+        const dr = xform.drag;
+        if (!dr) return;
+        const p = JSON.parse(canvas.toDoc(e.x, e.y)), q = dr.quad, from = dr.from;
+        let out = q;
+        const O = q[0], u = [q[1][0] - O[0], q[1][1] - O[1]], v = [q[3][0] - O[0], q[3][1] - O[1]];
+        const lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+        const uh = [u[0] / lu, u[1] / lu], vh = [v[0] / lv, v[1] / lv];
+        const along = (a, b, w) => (a[0] - b[0]) * w[0] + (a[1] - b[1]) * w[1];
+        if (dr.mode === "move") {
+            const dx = p[0] - from[0], dy = p[1] - from[1];
+            out = q.map(c => [c[0] + dx, c[1] + dy]);
+        } else if (dr.mode === "rotate") {
+            const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
+            let a = Math.atan2(p[1] - c[1], p[0] - c[0]) - Math.atan2(from[1] - c[1], from[0] - c[0]);
+            if (e.modifiers & Qt.ShiftModifier) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
+            const cs = Math.cos(a), sn = Math.sin(a);
+            out = q.map(k => [c[0] + (k[0] - c[0]) * cs - (k[1] - c[1]) * sn, c[1] + (k[0] - c[0]) * sn + (k[1] - c[1]) * cs]);
+        } else {
+            // Scale in the frame of the box: the handle opposite to the one dragged stays where it is
+            const i = dr.mode, corner = i < 4;
+            const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+            const pivot = corner ? q[(i + 2) % 4] : [mid(q[2], q[3]), mid(q[3], q[0]), mid(q[0], q[1]), mid(q[1], q[2])][i - 4];
+            let su = lu, sv = lv;
+            const useU = !corner ? (i === 5 || i === 7) : true, useV = !corner ? (i === 4 || i === 6) : true;
+            // Signed extents of the box from the pivot to the pointer, along u and v; the sign tells on which side the pivot is
+            const dirU = corner ? ((i === 0 || i === 3) ? -1 : 1) : (i === 7 ? -1 : 1);
+            const dirV = corner ? ((i === 0 || i === 1) ? -1 : 1) : (i === 4 ? -1 : 1);
+            if (useU) su = Math.max(1, dirU * along(p, pivot, uh));
+            if (useV) sv = Math.max(1, dirV * along(p, pivot, vh));
+            if (corner && (e.modifiers & Qt.ShiftModifier)) { const s = Math.max(su / lu, sv / lv); su = lu * s; sv = lv * s; }
+            const U = [uh[0] * su, uh[1] * su], V = [vh[0] * sv, vh[1] * sv];
+            // The new top-left: the pivot, moved back by the extent on the sides where it is the far end
+            const pu = corner ? (i === 0 || i === 3) : i === 7, pv = corner ? (i === 0 || i === 1) : i === 4;
+            // Edge handles keep the box centred on the other axis
+            const cu = !corner && !useU ? 0.5 : (pu ? 1 : 0), cv = !corner && !useV ? 0.5 : (pv ? 1 : 0);
+            const tl = [pivot[0] - U[0] * cu - V[0] * cv, pivot[1] - U[1] * cu - V[1] * cv];
+            out = [tl, [tl[0] + U[0], tl[1] + U[1]], [tl[0] + U[0] + V[0], tl[1] + U[1] + V[1]], [tl[0] + V[0], tl[1] + V[1]]];
+        }
+        xform = Object.assign({}, xform, { quad: out, drag: dr });
+        canvas.preview("edit.transform", JSON.stringify({ rect: xform.rect, quad: out }));
+    }
+    function xformRelease() {
+        if (xform && xform.drag) xform = Object.assign({}, xform, { drag: null });
+    }
     // Pen: clicks add the corners of a path, Enter or a double click (or a click on the first point) closes it into a shape layer
     // Fill and outline of a new shape: the foreground colour fills it, the background colour outlines it
     function shapeParams(p) {
@@ -116,6 +203,7 @@ ApplicationWindow {
         if (tool !== "remove") canvas.preview(strokeTools[tool], strokeParams());
     }
     function pointerPress(e) {
+                if (win.xform) { win.xformPress(e); return; }
                 win.lastPoint = Qt.point(e.x, e.y);
                 if (win.dragTools[win.tool] && e.button === Qt.LeftButton) win.drag = Qt.rect(e.x, e.y, 0, 0);
                 if ((win.tool === "lasso" || win.tool === "gradient" || win.tool === "line") && e.button === Qt.LeftButton) win.lasso = [Qt.point(e.x, e.y)];
@@ -163,6 +251,7 @@ ApplicationWindow {
                 } else if (win.painting && e.button === Qt.LeftButton && win.activeLayer) { win.stroke = []; win.addStrokePoint(e); }
     }
     function pointerRelease(e) {
+                if (win.xform) { win.xformRelease(); return; }
                 if (win.drag) {
                     const d = win.drag, a = JSON.parse(canvas.toDoc(d.x, d.y)), b = JSON.parse(canvas.toDoc(d.x + d.width, d.y + d.height));
                     win.drag = null;
@@ -214,6 +303,7 @@ ApplicationWindow {
                 }
     }
     function pointerMove(e) {
+                if (win.xform) { if (e.buttons & Qt.LeftButton) win.xformMove(e); return; }
                 if (win.drag) win.drag = Qt.rect(win.drag.x, win.drag.y, e.x - win.drag.x, e.y - win.drag.y);
                 if (win.lasso.length > 0 && e.buttons & Qt.LeftButton)
                     win.lasso = win.tool === "gradient" || win.tool === "line" ? [win.lasso[0], Qt.point(e.x, e.y)] : win.lasso.concat([Qt.point(e.x, e.y)]);
@@ -382,7 +472,7 @@ ApplicationWindow {
     // The blend modes of the layer menu, in Photoshop order (the engine reads the labels)
     readonly property var blendModes: ["Normal", "Dissolve", "Darken", "Multiply", "Color Burn", "Linear Burn", "Darker Color", "Lighten", "Screen", "Color Dodge", "Linear Dodge (Add)", "Lighter Color", "Overlay", "Soft Light", "Hard Light", "Vivid Light", "Linear Light", "Pin Light", "Hard Mix", "Difference", "Exclusion", "Subtract", "Divide", "Hue", "Saturation", "Color", "Luminosity"].map(n => ({ label: Fili.tr(n), value: n }))
     // BEGIN generated dialogs
-    readonly property var dialogSpecs: {"file-new": {"cmd": "file.new", "title": "New Document", "fields": [{"key": "width", "label": "Width (px)", "value": 1920}, {"key": "height", "label": "Height (px)", "value": 1080}], "extra": {}}, "edit-stroke": {"cmd": "edit.stroke", "title": "Stroke the selection", "fields": [{"key": "width", "label": "Width (px)", "value": 3}], "extra": {"color": "$fg"}}, "image-size": {"cmd": "image.imageSize", "title": "Image Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "image-canvas-size": {"cmd": "image.canvasSize", "title": "Canvas Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "layer-style-stroke": {"cmd": "layer.layerStyle.stroke", "title": "Layer Style: Stroke", "fields": [{"key": "size", "label": "Size (px)", "value": 3}], "extra": {"color": "$fg"}}, "select-border": {"cmd": "select.modify.border", "title": "Border Selection", "fields": [{"key": "radius", "label": "Width (px)", "value": 5}], "extra": {}}, "select-smooth": {"cmd": "select.modify.smooth", "title": "Smooth Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-expand": {"cmd": "select.modify.expand", "title": "Expand Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-contract": {"cmd": "select.modify.contract", "title": "Contract Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-feather": {"cmd": "select.modify.feather", "title": "Feather Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-refine-edge": {"cmd": "select.refineEdge", "title": "Refine Edge", "fields": [{"key": "radius", "label": "Radius (px)", "value": 0}, {"key": "smooth", "label": "Smooth", "value": 0}, {"key": "feather", "label": "Feather (px)", "value": 0}, {"key": "contrast", "label": "Contrast (%)", "value": 0}, {"key": "shiftEdge", "label": "Shift edge (%)", "value": 0}], "extra": {}}, "select-color-range": {"cmd": "select.colorRange", "title": "Color Range", "fields": [{"key": "fuzziness", "label": "Fuzziness", "value": 40}], "extra": {"select": "sampledColors", "color": "$fg"}}, "edit-free-transform": {"cmd": "edit.transform", "title": "Free Transform", "fields": [{"key": "scaleX", "label": "Scale X (%)", "value": 100}, {"key": "scaleY", "label": "Scale Y (%)", "value": 100}, {"key": "rotate", "label": "Rotate (°)", "value": 0}, {"key": "dx", "label": "Move X (px)", "value": 0}, {"key": "dy", "label": "Move Y (px)", "value": 0}], "extra": {}}, "filter-gaussian-blur": {"cmd": "filter.blur.gaussianBlur", "title": "Gaussian Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-box-blur": {"cmd": "filter.blur.boxBlur", "title": "Box Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-motion-blur": {"cmd": "filter.blur.motionBlur", "title": "Motion Blur", "fields": [{"key": "angle", "label": "Angle (°)", "value": 0}, {"key": "distance", "label": "Distance (px)", "value": 20}], "extra": {}}, "filter-surface-blur": {"cmd": "filter.blur.surfaceBlur", "title": "Surface Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}, {"key": "threshold", "label": "Threshold", "value": 15}], "extra": {}}, "filter-unsharp-mask": {"cmd": "filter.sharpen.unsharpMask", "title": "Unsharp Mask", "fields": [{"key": "amount", "label": "Amount (%)", "value": 80}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "threshold", "label": "Threshold", "value": 0}], "extra": {}}, "filter-smart-sharpen": {"cmd": "filter.sharpen.smartSharpen", "title": "Smart Sharpen", "fields": [{"key": "amount", "label": "Amount (%)", "value": 100}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "reduceNoise", "label": "Reduce noise (%)", "value": 10}], "extra": {}}, "filter-add-noise": {"cmd": "filter.noise.addNoise", "title": "Add Noise", "fields": [{"key": "amount", "label": "Amount (%)", "value": 12.5}], "extra": {}}, "filter-median": {"cmd": "filter.noise.median", "title": "Median", "fields": [{"key": "radius", "label": "Radius (px)", "value": 2}], "extra": {}}, "filter-emboss": {"cmd": "filter.stylize.emboss", "title": "Emboss", "fields": [{"key": "angle", "label": "Angle (°)", "value": 135}, {"key": "height", "label": "Height (px)", "value": 3}, {"key": "amount", "label": "Amount (%)", "value": 100}], "extra": {}}, "filter-high-pass": {"cmd": "filter.other.highPass", "title": "High Pass", "fields": [{"key": "radius", "label": "Radius (px)", "value": 10}], "extra": {}}, "filter-offset": {"cmd": "filter.other.offset", "title": "Offset", "fields": [{"key": "horizontal", "label": "Horizontal (px)", "value": 0}, {"key": "vertical", "label": "Vertical (px)", "value": 0}], "extra": {"undefinedAreas": "wrap"}}}
+    readonly property var dialogSpecs: {"file-new": {"cmd": "file.new", "title": "New Document", "fields": [{"key": "width", "label": "Width (px)", "value": 1920}, {"key": "height", "label": "Height (px)", "value": 1080}], "extra": {}}, "edit-stroke": {"cmd": "edit.stroke", "title": "Stroke the selection", "fields": [{"key": "width", "label": "Width (px)", "value": 3}], "extra": {"color": "$fg"}}, "image-size": {"cmd": "image.imageSize", "title": "Image Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "image-canvas-size": {"cmd": "image.canvasSize", "title": "Canvas Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "layer-style-stroke": {"cmd": "layer.layerStyle.stroke", "title": "Layer Style: Stroke", "fields": [{"key": "size", "label": "Size (px)", "value": 3}], "extra": {"color": "$fg"}}, "select-border": {"cmd": "select.modify.border", "title": "Border Selection", "fields": [{"key": "radius", "label": "Width (px)", "value": 5}], "extra": {}}, "select-smooth": {"cmd": "select.modify.smooth", "title": "Smooth Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-expand": {"cmd": "select.modify.expand", "title": "Expand Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-contract": {"cmd": "select.modify.contract", "title": "Contract Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-feather": {"cmd": "select.modify.feather", "title": "Feather Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-refine-edge": {"cmd": "select.refineEdge", "title": "Refine Edge", "fields": [{"key": "radius", "label": "Radius (px)", "value": 0}, {"key": "smooth", "label": "Smooth", "value": 0}, {"key": "feather", "label": "Feather (px)", "value": 0}, {"key": "contrast", "label": "Contrast (%)", "value": 0}, {"key": "shiftEdge", "label": "Shift edge (%)", "value": 0}], "extra": {}}, "select-color-range": {"cmd": "select.colorRange", "title": "Color Range", "fields": [{"key": "fuzziness", "label": "Fuzziness", "value": 40}], "extra": {"select": "sampledColors", "color": "$fg"}}, "edit-transform-numeric": {"cmd": "edit.transform", "title": "Free Transform", "fields": [{"key": "scaleX", "label": "Scale X (%)", "value": 100}, {"key": "scaleY", "label": "Scale Y (%)", "value": 100}, {"key": "rotate", "label": "Rotate (°)", "value": 0}, {"key": "dx", "label": "Move X (px)", "value": 0}, {"key": "dy", "label": "Move Y (px)", "value": 0}], "extra": {}}, "filter-gaussian-blur": {"cmd": "filter.blur.gaussianBlur", "title": "Gaussian Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-box-blur": {"cmd": "filter.blur.boxBlur", "title": "Box Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-motion-blur": {"cmd": "filter.blur.motionBlur", "title": "Motion Blur", "fields": [{"key": "angle", "label": "Angle (°)", "value": 0}, {"key": "distance", "label": "Distance (px)", "value": 20}], "extra": {}}, "filter-surface-blur": {"cmd": "filter.blur.surfaceBlur", "title": "Surface Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}, {"key": "threshold", "label": "Threshold", "value": 15}], "extra": {}}, "filter-unsharp-mask": {"cmd": "filter.sharpen.unsharpMask", "title": "Unsharp Mask", "fields": [{"key": "amount", "label": "Amount (%)", "value": 80}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "threshold", "label": "Threshold", "value": 0}], "extra": {}}, "filter-smart-sharpen": {"cmd": "filter.sharpen.smartSharpen", "title": "Smart Sharpen", "fields": [{"key": "amount", "label": "Amount (%)", "value": 100}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "reduceNoise", "label": "Reduce noise (%)", "value": 10}], "extra": {}}, "filter-add-noise": {"cmd": "filter.noise.addNoise", "title": "Add Noise", "fields": [{"key": "amount", "label": "Amount (%)", "value": 12.5}], "extra": {}}, "filter-median": {"cmd": "filter.noise.median", "title": "Median", "fields": [{"key": "radius", "label": "Radius (px)", "value": 2}], "extra": {}}, "filter-emboss": {"cmd": "filter.stylize.emboss", "title": "Emboss", "fields": [{"key": "angle", "label": "Angle (°)", "value": 135}, {"key": "height", "label": "Height (px)", "value": 3}, {"key": "amount", "label": "Amount (%)", "value": 100}], "extra": {}}, "filter-high-pass": {"cmd": "filter.other.highPass", "title": "High Pass", "fields": [{"key": "radius", "label": "Radius (px)", "value": 10}], "extra": {}}, "filter-offset": {"cmd": "filter.other.offset", "title": "Offset", "fields": [{"key": "horizontal", "label": "Horizontal (px)", "value": 0}, {"key": "vertical", "label": "Vertical (px)", "value": 0}], "extra": {"undefinedAreas": "wrap"}}}
     // END generated dialogs
     // BEGIN generated helpers
     function runCommand(cmd, params) { canvas.run(cmd, JSON.stringify(params)); }
@@ -518,6 +608,7 @@ ApplicationWindow {
         // BEGIN generated commands (scripts of the menus: File, Edit, Image, Layer, Filter)
         "save-copy": { on: () => canvas.loaded, run: () => saveDialog.open() },
         "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },
+        "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },
         "edit-cut": { on: () => canvas.loaded, run: () => win.runCommand("edit.cut", {}) },
         "edit-copy": { on: () => canvas.loaded, run: () => win.runCommand("edit.copy", {}) },
         "edit-copy-merged": { on: () => canvas.loaded, run: () => win.runCommand("edit.copyMerged", {}) },
@@ -608,7 +699,7 @@ ApplicationWindow {
         "select-feather": { on: () => canvas.loaded, run: () => win.openParams("select-feather") },
         "select-refine-edge": { on: () => canvas.loaded, run: () => win.openParams("select-refine-edge") },
         "select-color-range": { on: () => canvas.loaded, run: () => win.openParams("select-color-range") },
-        "edit-free-transform": { on: () => canvas.loaded, run: () => win.openParams("edit-free-transform") },
+        "edit-transform-numeric": { on: () => canvas.loaded, run: () => win.openParams("edit-transform-numeric") },
         "filter-gaussian-blur": { on: () => canvas.loaded, run: () => win.openParams("filter-gaussian-blur") },
         "filter-box-blur": { on: () => canvas.loaded, run: () => win.openParams("filter-box-blur") },
         "filter-motion-blur": { on: () => canvas.loaded, run: () => win.openParams("filter-motion-blur") },
@@ -642,6 +733,8 @@ ApplicationWindow {
         "adjust-posterize": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.posterize", "{}") },
         "adjust-photo-filter": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.photoFilter", "{}") },
         "adjust-invert": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.invert", "{}") },
+        "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
+        "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
         "close": { on: () => true, run: () => Qt.quit() }
     })
     function runAction(name, arg) {
@@ -657,7 +750,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -677,6 +770,9 @@ ApplicationWindow {
         }
     }
 
+    Shortcut { sequence: "Return"; enabled: win.xform !== null; onActivated: win.xformApply() }
+    Shortcut { sequence: "Enter"; enabled: win.xform !== null; onActivated: win.xformApply() }
+    Shortcut { sequence: "Escape"; enabled: win.xform !== null; onActivated: win.xformCancel() }
     Shortcut { sequence: "Ctrl+Z"; onActivated: win.runAction("undo") }
     Shortcut { sequence: "Ctrl+Shift+Z"; onActivated: win.runAction("redo") }
     Shortcut { sequence: "Ctrl+W"; onActivated: win.runAction("close") }
@@ -721,8 +817,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+N"; onActivated: win.runAction("file-new") }
     Shortcut { sequence: "Ctrl+Alt+I"; onActivated: win.runAction("image-size") }
     Shortcut { sequence: "Ctrl+Alt+C"; onActivated: win.runAction("image-canvas-size") }
-    Shortcut { sequence: "Ctrl+T"; onActivated: win.runAction("edit-free-transform") }
     Shortcut { sequence: "Ctrl+Shift+S"; onActivated: win.runAction("save-copy") }
+    Shortcut { sequence: "Ctrl+T"; onActivated: win.runAction("edit-free-transform") }
     // END generated shortcuts
     Shortcut { sequence: "Ctrl+A"; onActivated: win.runAction("select-all") }
     Shortcut { sequence: "Ctrl+D"; onActivated: win.runAction("deselect") }
@@ -1735,6 +1831,28 @@ ApplicationWindow {
                 c.strokeStyle = FiliTheme.accentColor.toString();
                 c.fillStyle = "#ffffff";
                 win.shapeAnchors.forEach(a => { const q = JSON.parse(canvas.toItem(a.x, a.y)); c.fillRect(q[0] - 3, q[1] - 3, 7, 7); c.strokeRect(q[0] - 3, q[1] - 3, 7, 7); });
+            }
+        }
+        Canvas {
+            id: xformView
+            anchors.fill: parent
+            visible: win.xform !== null
+            Connections { target: win; function onXformChanged() { xformView.requestPaint(); } }
+            Connections { target: canvas; function onViewKeyChanged() { xformView.requestPaint(); } }
+            onVisibleChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d");
+                c.reset();
+                if (!win.xform) return;
+                const h = win.xformHandles(), q = h.slice(0, 4);
+                c.strokeStyle = FiliTheme.accentColor.toString();
+                c.lineWidth = 1;
+                c.beginPath();
+                q.forEach((k, i) => { if (i === 0) c.moveTo(k[0], k[1]); else c.lineTo(k[0], k[1]); });
+                c.closePath();
+                c.stroke();
+                c.fillStyle = "#ffffff";
+                h.forEach(k => { c.fillRect(k[0] - 4, k[1] - 4, 8, 8); c.strokeRect(k[0] - 4, k[1] - 4, 8, 8); });
             }
         }
         Canvas {

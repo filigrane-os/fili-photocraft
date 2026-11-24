@@ -60,7 +60,7 @@ dialogs=[
  ("select-feather","Feather…","select.modify.feather","Feather Selection",[f("radius","Radius (px)",5)],{},None),
  ("select-refine-edge","Refine Edge…","select.refineEdge","Refine Edge",[f("radius","Radius (px)",0),f("smooth","Smooth",0),f("feather","Feather (px)",0),f("contrast","Contrast (%)",0),f("shiftEdge","Shift edge (%)",0)],{},None),
  ("select-color-range","Color Range…","select.colorRange","Color Range",[f("fuzziness","Fuzziness",40)],{"select":"sampledColors","color":"$fg"},None),
- ("edit-free-transform","Free Transform…","edit.transform","Free Transform",[f("scaleX","Scale X (%)",100),f("scaleY","Scale Y (%)",100),f("rotate","Rotate (°)",0),f("dx","Move X (px)",0),f("dy","Move Y (px)",0)],{},"Ctrl+T"),
+ ("edit-transform-numeric","Transform…","edit.transform","Free Transform",[f("scaleX","Scale X (%)",100),f("scaleY","Scale Y (%)",100),f("rotate","Rotate (°)",0),f("dx","Move X (px)",0),f("dy","Move Y (px)",0)],{},None),
  ("filter-gaussian-blur","Gaussian Blur…","filter.blur.gaussianBlur","Gaussian Blur",[f("radius","Radius (px)",5)],{},None),
  ("filter-box-blur","Box Blur…","filter.blur.boxBlur","Box Blur",[f("radius","Radius (px)",5)],{},None),
  ("filter-motion-blur","Motion Blur…","filter.blur.motionBlur","Motion Blur",[f("angle","Angle (°)",0),f("distance","Distance (px)",20)],{},None),
@@ -80,6 +80,7 @@ q=re.sub(r'        // BEGIN generated commands[^\n]*\n.*?        // END generate
 acts="        // BEGIN generated commands (scripts of the menus: File, Edit, Image, Layer, Filter)\n"
 acts+='        "save-copy": { on: () => canvas.loaded, run: () => saveDialog.open() },\n'
 acts+='        "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },\n'
+acts+='        "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },\n'
 for a,l,cmd,p,k in simple:
     acts+='        "%s": { on: () => canvas.loaded, run: () => win.runCommand("%s", %s) },\n'%(a,cmd,p)
 for a,l,cmd,t,fl,ex,k in dialogs:
@@ -165,6 +166,7 @@ for a,l,cmd,p,k in simple:
 for a,l,cmd,t,fl,ex,k in dialogs:
     if k: keys[k]=a
 keys[savekey]="save-copy"
+keys["Ctrl+T"]="edit-free-transform"
 for k,a in keys.items(): sc+='    Shortcut { sequence: "%s"; onActivated: win.runAction("%s") }\n'%(k,a)
 sc+="    // END generated shortcuts\n"
 q=q.replace('    Shortcut { sequence: "Ctrl+A";',sc+'    Shortcut { sequence: "Ctrl+A";',1)
@@ -172,14 +174,15 @@ open(root+'qml/Main.qml','w').write(q)
 # ---------- ctl + menu
 cp=root+'shell/ctl/fili-photocraft.json'
 c=json.load(open(cp))
-gen=set(["save-copy","export-layers"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
+gen=set(["save-copy","export-layers","edit-free-transform"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
 c['actions']=[a for a in c['actions'] if a['name'] not in gen]
-new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"}]
+new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"}]
 lab={}
 for a,l,cmd,p,k in simple: new.append({k2:v for k2,v in {"name":a,"label":l,"keys":k}.items() if v}); lab[a]=(l,k)
 for a,l,cmd,t,fl,ex,k in dialogs: new.append({k2:v for k2,v in {"name":a,"label":l.rstrip("…"),"keys":k}.items() if v}); lab[a]=(l,k)
 lab["save-copy"]=("Save a Copy…",savekey)
 lab["export-layers"]=("Export Layers to Files…",None)
+lab["edit-free-transform"]=("Free Transform","Ctrl+T")
 i=[a['name'] for a in c['actions']].index('redo')+1
 c['actions'][i:i]=new
 json.dump(c,open(cp,'w'),indent=2,ensure_ascii=False); open(cp,'a').write("\n")
@@ -198,7 +201,7 @@ open_e=[e for e in menus['File']['children'] if 'action open' in e.get('exec',''
 close_e=[e for e in menus['File']['children'] if 'action close' in e.get('exec','')][0]
 menus['File']['children']=[mk("file-new"),open_e,mk("save-copy"),mk("export-layers"),SEP,close_e]
 undo=[e for e in menus['Edit']['children'] if 'action undo' in e.get('exec','')][0]; redo=[e for e in menus['Edit']['children'] if 'action redo' in e.get('exec','')][0]
-menus['Edit']['children']=[undo,redo,SEP]+[mk(a) for a in ["edit-cut","edit-copy","edit-copy-merged","edit-paste","edit-paste-in-place","edit-clear"]]+[SEP]+[mk(a) for a in ["edit-fill-foreground","edit-fill-background","edit-stroke","edit-content-aware-fill"]]+[SEP,mk("edit-free-transform"),SEP,sub("History",["history-step-backward","history-step-forward",None,"history-new-snapshot","history-clear"])]
+menus['Edit']['children']=[undo,redo,SEP]+[mk(a) for a in ["edit-cut","edit-copy","edit-copy-merged","edit-paste","edit-paste-in-place","edit-clear"]]+[SEP]+[mk(a) for a in ["edit-fill-foreground","edit-fill-background","edit-stroke","edit-content-aware-fill"]]+[SEP,mk("edit-free-transform"),mk("edit-transform-numeric"),SEP,sub("History",["history-step-backward","history-step-forward",None,"history-new-snapshot","history-clear"])]
 image={"label":"Image","children":[sub("Mode",["image-mode-rgb","image-mode-grayscale","image-mode-cmyk","image-mode-lab",None,"image-bits-eight","image-bits-sixteen"]),SEP,
   mk("image-size"),mk("image-canvas-size"),sub("Image Rotation",["image-rotate-cw","image-rotate-ccw","image-rotate-half-turn",None,"image-flip-horizontal","image-flip-vertical"]),mk("image-crop-selection"),mk("image-trim"),mk("image-reveal-all"),SEP,
   mk("image-auto-tone"),mk("image-auto-contrast"),mk("image-auto-color")]}

@@ -82,6 +82,23 @@ for p in [(cx - 50, cy - 40), (cx + 50, cy - 40), (cx + 50, cy + 40), (cx - 49, 
     act("pointer-press", f"{p[0]:.0f},{p[1]:.0f}"); act("pointer-release", f"{p[0]:.0f},{p[1]:.0f}")
 time.sleep(0.3); s = ctl("state"); check("pen: closing the path adds a shape layer", s["layers"] == n + 1, s["layers"])
 act("tool-direct"); s = drag([(cx - 50, cy - 40), (cx - 30, cy - 20)]); check("direct selection: dragging an anchor", "path" in s["lastStep"].lower() or "anchor" in s["lastStep"].lower() or "transform" in s["lastStep"].lower(), s["lastStep"])
+act("tool-rect"); drag(box); n = ctl("state")["layers"]
+act("edit-free-transform"); h = ctl("state")["transform"]
+check("free transform: Ctrl+T shows the box (8 handles)", h is not None and len(h) == 8, h)
+if h:
+    w0 = h[1][0] - h[0][0]
+    drag([h[2], (h[2][0] + 30, h[2][1] + 20)])
+    h2 = ctl("state")["transform"]
+    check("free transform: dragging a corner scales the box", abs((h2[1][0] - h2[0][0]) - (w0 + 30)) < 2, (w0, h2))
+    drag([(h2[7][0], h2[7][1]), (h2[7][0] + 10, h2[7][1])])
+    h3 = ctl("state")["transform"]
+    check("free transform: an edge scales one side", abs((h3[1][0] - h3[0][0]) - (h2[1][0] - h2[0][0] - 10)) < 2 and abs((h3[2][1] - h3[1][1]) - (h2[2][1] - h2[1][1])) < 2, (h2, h3))
+    drag([((h3[0][0] + h3[2][0]) / 2, (h3[0][1] + h3[2][1]) / 2), ((h3[0][0] + h3[2][0]) / 2 + 15, (h3[0][1] + h3[2][1]) / 2)])
+    h4 = ctl("state")["transform"]
+    check("free transform: dragging inside moves the box", abs(h4[0][0] - h3[0][0] - 15) < 2, (h3, h4))
+    ctl("action", "transform-apply"); time.sleep(0.5)
+    s = ctl("state")
+    check("free transform: applying adds a history step", "transform" in s["lastStep"].lower() and s["transform"] is None, s["lastStep"])
 act("tool-move"); s = drag([(cx, cy), (cx + 20, cy + 10)]); check("move: a drag", "move" in s["lastStep"].lower(), s["lastStep"])
 act("tool-crop"); w0 = ctl("state")["info"]; s = drag(box); check("crop: a drag changes the size", s["info"] != w0, s["info"])
 act("undo"); act("undo")
