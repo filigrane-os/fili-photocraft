@@ -129,6 +129,7 @@ q=q.replace('    function setLayer(',qml_specs+'''    // BEGIN generated helpers
         paramSelects.forEach((sel, i) => { if (paramSelectValues[i] !== undefined && paramSelectValues[i] !== "") p[sel.key] = paramSelectValues[i]; });
         if (paramSpec.gradientKey && paramUseGradient) { p.stops = currentGradient.stops.map(st => [st[0], stopColor(st[1])]); delete p.from; delete p.to; }
         if (paramSpec.patternKey && paramUsePattern && currentPattern !== "") p.pattern = currentPattern;
+        if (paramSpec.wrap) { const w = {}; paramSpec.fields.forEach(f => { if (p[f.key] !== undefined) { w[f.key] = p[f.key]; delete p[f.key]; } }); p[paramSpec.wrap] = w; }
         runCommand(paramSpec.cmd, p);
     }
     // END generated helpers

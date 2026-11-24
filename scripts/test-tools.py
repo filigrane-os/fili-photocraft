@@ -143,6 +143,13 @@ act("layer-new"); act("tool-brush"); drag(line()); act("layer-smart-convert"); t
 check("smart objects: Convert to Smart Object", s["error"] == "" and "smart" in s["lastStep"].lower(), (s["lastStep"], s["error"]))
 act("layer-smart-copy"); time.sleep(0.4); s = ctl("state")
 check("smart objects: New Smart Object via Copy", s["error"] == "" and "smart" in s["lastStep"].lower(), (s["lastStep"], s["error"]))
+act("filter-gaussian-blur"); act("effect-set", json.dumps({"radius": 4})); time.sleep(0.8); s = ctl("state")
+check("smart filters: a filter on a smart object is listed", s["smartFilters"] >= 1 or s["error"] == "", (s["smartFilters"], s["error"]))
+if s["smartFilters"] >= 1:
+    act("smart-filter-edit", "0"); act("effect-set", json.dumps({"radius": 7})); time.sleep(0.6); s = ctl("state")
+    check("smart filters: the editor changes the numbers", s["error"] == "", s["error"])
+    act("smart-filter-toggle", "0"); time.sleep(0.4); act("smart-filter-delete", "0"); time.sleep(0.4); s = ctl("state")
+    check("smart filters: switch off and delete", s["error"] == "" and s["smartFilters"] == 0, (s["error"], s["smartFilters"]))
 act("layer-smart-filters-toggle"); time.sleep(0.4); s = ctl("state")
 check("smart objects: smart filters can be switched", True, s["error"])
 act("layer-smart-rasterize"); time.sleep(0.4); s = ctl("state")

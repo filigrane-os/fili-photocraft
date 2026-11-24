@@ -670,6 +670,17 @@ ApplicationWindow {
         paramSpec.patternKey = spec.pattern ? "pattern" : "";
         paramDialog.open();
     }
+    // Smart filters under a smart object: the filter's name (the last word of its command), its numbers in `params`
+    function filterName(f) { const w = String(f.command).split(".").pop(); return w.charAt(0).toUpperCase() + w.slice(1).replace(/([A-Z])/g, " $1"); }
+    function editSmartFilter(layer, index) {
+        const f = layer.smartFilters[index], params = f.params || {};
+        const fields = Object.keys(params).filter(k => typeof params[k] === "number").map(k => ({ key: k, label: k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()), value: params[k] }));
+        if (fields.length === 0) return;
+        paramSpec = { cmd: "layer.smartFilter.setParams", title: "Smart Filter: " + filterName(f), fields: fields, extra: { layer: layer.id, index: index }, wrap: "params" };
+        paramValues = fields.map(x => String(x.value));
+        paramUseFg = false; paramSelects = []; paramSelectValues = []; paramUseGradient = false; paramUsePattern = false;
+        paramDialog.open();
+    }
     // The eye of an effect row: switches that effect on or off
     function toggleEffect(layer, index) {
         const items = layer.effects.items, spec = effectSpecs[items[index].kind];
@@ -708,6 +719,7 @@ ApplicationWindow {
         paramSelects.forEach((sel, i) => { if (paramSelectValues[i] !== undefined && paramSelectValues[i] !== "") p[sel.key] = paramSelectValues[i]; });
         if (paramSpec.gradientKey && paramUseGradient) { p.stops = currentGradient.stops.map(st => [st[0], stopColor(st[1])]); delete p.from; delete p.to; }
         if (paramSpec.patternKey && paramUsePattern && currentPattern !== "") p.pattern = currentPattern;
+        if (paramSpec.wrap) { const w = {}; paramSpec.fields.forEach(f => { if (p[f.key] !== undefined) { w[f.key] = p[f.key]; delete p[f.key]; } }); p[paramSpec.wrap] = w; }
         runCommand(paramSpec.cmd, p);
     }
     // END generated helpers
@@ -1079,6 +1091,9 @@ ApplicationWindow {
         "effect-edit": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.editEffect(activeLayer, Number(i || 0)) },
         "effect-toggle": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.toggleEffect(activeLayer, Number(i || 0)) },
         "effect-delete": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.runCommand("layer.layerStyle.clear", { layer: activeLayer.id, effect: Number(i || 0) }) },
+        "smart-filter-edit": { on: () => activeLayer !== null && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined && activeLayer.smartFilters.length > 0, run: (i) => win.editSmartFilter(activeLayer, Number(i || 0)) },
+        "smart-filter-toggle": { on: () => activeLayer !== null && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined && activeLayer.smartFilters.length > 0, run: (i) => win.runCommand("layer.smartFilter.setVisible", { layer: activeLayer.id, index: Number(i || 0) }) },
+        "smart-filter-delete": { on: () => activeLayer !== null && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined && activeLayer.smartFilters.length > 0, run: (i) => win.runCommand("layer.smartFilter.delete", { layer: activeLayer.id, index: Number(i || 0) }) },
         "effect-set": { on: () => paramSpec !== null && paramDialog.visible, run: (j) => { const o = JSON.parse(j); paramValues = paramSpec.fields.map((f, i) => String(o[f.key] ?? paramValues[i])); paramDialog.accept(); } },
         "paint-target": { on: () => canvas.loaded, run: (t) => win.setPaintTarget(t === "mask" || t === "pixels" ? t : { channel: Number(t) }) },
         "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },
@@ -1109,7 +1124,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -2069,6 +2084,41 @@ ApplicationWindow {
                             layerVisible: layerEntry.modelData.visible
                             onClicked: { canvas.run("layer.select", JSON.stringify({ layer: layerEntry.modelData.id })); win.setPaintTarget("pixels"); }
                             onVisibilityToggled: shown => win.setLayer(layerEntry.modelData.id, { visible: shown })
+                        }
+                        // Smart filters under a smart object, as the effects are
+                        Repeater {
+                            model: layerEntry.modelData.smartFilters ? layerEntry.modelData.smartFilters : []
+                            Item {
+                                id: sfRow
+                                required property var modelData
+                                required property int index
+                                width: layerEntry.width
+                                height: 24
+                                Rectangle { anchors { fill: parent; leftMargin: FiliTheme.space2 + 2; rightMargin: FiliTheme.space2 + 2 } radius: FiliTheme.radiusControl; color: sfArea.containsMouse ? FiliTheme.surfaceHover : "transparent" }
+                                FiliIcon { x: FiliTheme.margin + (layerEntry.modelData.depth + 1) * FiliTheme.space3 + 18; anchors.verticalCenter: parent.verticalCenter; size: 12; name: "sliders-horizontal"; color: FiliTheme.muted }
+                                Text {
+                                    anchors { left: parent.left; leftMargin: FiliTheme.margin + (layerEntry.modelData.depth + 1) * FiliTheme.space3 + 38; right: parent.right; rightMargin: FiliTheme.space3 + 56; verticalCenter: parent.verticalCenter }
+                                    text: Fili.tr(win.filterName(sfRow.modelData))
+                                    elide: Text.ElideRight
+                                    font.family: FiliTheme.font; font.pixelSize: FiliTheme.sizeSmall
+                                    color: sfRow.modelData.visible === false ? FiliTheme.muted : FiliTheme.textSecondary
+                                }
+                                MouseArea { id: sfArea; anchors { fill: parent; rightMargin: 52 } hoverEnabled: true; onClicked: win.editSmartFilter(layerEntry.modelData, sfRow.index) }
+                                Row {
+                                    anchors { right: parent.right; rightMargin: FiliTheme.space3 + 2; verticalCenter: parent.verticalCenter }
+                                    spacing: 6
+                                    Item {
+                                        width: 20; height: 20
+                                        FiliIcon { anchors.centerIn: parent; size: 13; name: sfRow.modelData.visible === false ? "eye-off" : "eye"; color: FiliTheme.muted }
+                                        MouseArea { anchors.fill: parent; onClicked: win.runCommand("layer.smartFilter.setVisible", { layer: layerEntry.modelData.id, index: sfRow.index }) }
+                                    }
+                                    Item {
+                                        width: 20; height: 20
+                                        FiliIcon { anchors.centerIn: parent; size: 13; name: "trash"; color: FiliTheme.muted }
+                                        MouseArea { anchors.fill: parent; onClicked: win.runCommand("layer.smartFilter.delete", { layer: layerEntry.modelData.id, index: sfRow.index }) }
+                                    }
+                                }
+                            }
                         }
                         // Effects under the layer: one row each, a click opens the editor of the effect
                         Repeater {

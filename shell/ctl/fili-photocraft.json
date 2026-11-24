@@ -903,6 +903,18 @@
       "args": "[INDEX]"
     },
     {
+      "name": "smart-filter-edit",
+      "args": "[INDEX]"
+    },
+    {
+      "name": "smart-filter-toggle",
+      "args": "[INDEX]"
+    },
+    {
+      "name": "smart-filter-delete",
+      "args": "[INDEX]"
+    },
+    {
       "name": "effect-set",
       "args": "JSON"
     },

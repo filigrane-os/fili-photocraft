@@ -283,6 +283,7 @@ pub fn flat_layers(layers: &Value) -> Value {
                 "adjustment": node.get("adjustment").cloned().unwrap_or(Value::Null),
                 // Effects (`items` name them, `data` holds the parameters in the same order) and masks
                 "effects": node.get("effects").cloned().unwrap_or(Value::Null),
+                "smartFilters": node.get("smartFilters").cloned().unwrap_or(Value::Null),
                 "hasMask": node["hasMask"],
                 "hasVectorMask": node["hasVectorMask"],
                 "clipped": node["clipped"],
