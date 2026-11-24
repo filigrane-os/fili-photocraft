@@ -79,7 +79,8 @@ Code:
 12. **Header/footer**: decided: the options bar stays the top of the window, so the standard header is not shown whatever `fili-theme header`
     says (the footer follows `fili-theme footer`). Every command is reachable from the fili-bar menu and shortcuts, as the rules ask.
 13. **Brief for Lia**: done (`shell/lia/fili-photocraft.md`: pointer examples, dialogs and panels as actions).
-14. Translations (`Fili.tr` strings; `i18n/fr.json` like the other applications).
+14. Translations: done (`src/i18n.rs` as in the other applications, `i18n/fr.json` with the texts of the window; `Fili.tr` now translates). The
+    menu of the fili-bar is the fallback file and is not translated here.
 
 Publishing (outward actions: ask the user first, he tests everything live before any tag):
 15. Merge `layer-row` of **fili-ui** into its `main` (it is 0.5.0: image editor parts, `FiliTabBar.maxTabWidth`, icons; CHANGELOG already

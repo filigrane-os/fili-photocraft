@@ -442,7 +442,7 @@ impl qobject::Fili {
     }
 
     pub fn tr(&self, text: &QString) -> QString {
-        text.clone()
+        QString::from(crate::i18n::tr(&text.to_string()))
     }
 
     pub fn start_file(&self) -> QString {

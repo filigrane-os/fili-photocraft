@@ -3,6 +3,7 @@ use fili_ui as _;
 
 mod logs;
 mod bridge;
+mod i18n;
 mod ctl;
 mod document;
 mod render;
