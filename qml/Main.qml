@@ -270,7 +270,9 @@ ApplicationWindow {
                     win.drag = null;
                     const r = { x: Math.round(Math.min(a[0], b[0])), y: Math.round(Math.min(a[1], b[1])), w: Math.round(Math.abs(b[0] - a[0])), h: Math.round(Math.abs(b[1] - a[1])) };
                     if (r.w > 0 && r.h > 0) {
-                        if (win.shapeKinds[win.tool] !== undefined) {
+                        if (win.tool === "text") {
+                            if (r.w > 8 && r.h > 8) { win.textAt = { x: d.x, y: d.y, doc: [r.x, r.y], box: [r.x, r.y, r.w, r.h], layer: null }; textInput.text = ""; textInput.forceActiveFocus(); }
+                        } else if (win.shapeKinds[win.tool] !== undefined) {
                             canvas.run("shape.create", JSON.stringify(win.shapeParams({ kind: win.shapeKinds[win.tool], rect: [r.x, r.y, r.w, r.h] })));
                         } else {
                             const params = { x: r.x, y: r.y, width: r.w, height: r.h };
@@ -400,7 +402,7 @@ ApplicationWindow {
     // Move: where the drag began (document), so the preview moves the layer by the whole distance each time
     property var moveFrom: null
     readonly property var shapeKinds: ({ rect: "rect", rounded: "roundedRect", shapeellipse: "ellipse", triangle: "triangle", star: "star", polygon: "polygon" })
-    readonly property var dragTools: ({ marquee: 1, ellipse: 1, crop: 1, object: 1, rect: 1, rounded: 1, shapeellipse: 1, triangle: 1, star: 1, polygon: 1 })
+    readonly property var dragTools: ({ text: 1, marquee: 1, ellipse: 1, crop: 1, object: 1, rect: 1, rounded: 1, shapeellipse: 1, triangle: 1, star: 1, polygon: 1 })
     readonly property bool shapeTool: shapeKinds[tool] !== undefined || tool === "line"
     // Text: where the field is open (item and document coordinates) and the size in points
     property var textAt: null
@@ -451,6 +453,46 @@ ApplicationWindow {
             info.path.subpaths.forEach((sp, i) => sp.knots.forEach((k, j) => { const a = Array.isArray(k) ? k : k.anchor; out.push({ sp: i, k: j, x: a[0], y: a[1] }); }));
             return out;
         } catch (e) { return []; }
+    }
+    // Type layer in hand: its text, character and paragraph attributes from `type.info`, edited with `type.setStyle`
+    readonly property var typeInfo: {
+        canvas.layers;
+        if (!activeLayer || activeLayer.kind !== "Type") return null;
+        try { return JSON.parse(canvas.ask("type.info", JSON.stringify({ layer: activeLayer.id }))); } catch (e) { return null; }
+    }
+    readonly property var typeStyle: typeInfo && typeInfo.runs && typeInfo.runs.length > 0 ? typeInfo.runs[0].style : null
+    readonly property var typePara: typeInfo && typeInfo.paragraphs && typeInfo.paragraphs.length > 0 ? typeInfo.paragraphs[0].style : null
+    function setType(params) { if (activeLayer) canvas.run("type.setStyle", JSON.stringify(Object.assign({ layer: activeLayer.id }, params))); }
+    function colorHex(c) {
+        if (typeof c === "string") return c;
+        if (c && c.c) { const h = v => ("0" + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2); return "#" + h(c.c[0]) + h(c.c[1]) + h(c.c[2]); }
+        return "transparent";
+    }
+    // The shape layer a type layer follows with "Type on Path": the first one under it in the Layers panel, else any
+    function pathShapeLayer() {
+        const i = layerList.findIndex(l => activeLayer && l.id === activeLayer.id);
+        return layerList.slice(Math.max(i, 0)).find(l => l.kind === "Shape") ?? layerList.find(l => l.kind === "Shape") ?? null;
+    }
+    // A labelled slider row of the Properties panel: value in `from`..`to`, applied (`committed(n)`) when the thumb is released
+    component PropSlider: Item {
+        id: row
+        property string label
+        property real from: 0
+        property real to: 100
+        property real current: 0
+        property string unit: ""
+        signal committed(int n)
+        width: parent ? parent.width : 0
+        height: 26
+        Text { id: rowLabel; width: 76; anchors { left: parent.left; verticalCenter: parent.verticalCenter } text: row.label; elide: Text.ElideRight; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
+        Text { id: rowValue; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: 56; horizontalAlignment: Text.AlignRight; text: Math.round(rowSlider.dragging ? row.from + rowSlider.value * (row.to - row.from) : row.current) + row.unit; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+        FiliSlider {
+            id: rowSlider
+            anchors { left: rowLabel.right; right: rowValue.left; rightMargin: FiliTheme.space3; verticalCenter: parent.verticalCenter }
+            Binding on value { when: !rowSlider.dragging; value: Math.max(0, Math.min(1, (row.current - row.from) / (row.to - row.from))) }
+            onMoved: v => value = v
+            onReleased: row.committed(Math.round(row.from + value * (row.to - row.from)))
+        }
     }
     // Shape layer in hand: its fill, outline and live geometry (rounded radius, polygon sides, star ratio) from `shape.info`, edited with `shape.edit`
     readonly property var shapeInfo: {
@@ -747,6 +789,8 @@ ApplicationWindow {
         "adjust-photo-filter": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.photoFilter", "{}") },
         "adjust-invert": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.invert", "{}") },
         "view-transform-controls": { on: () => canvas.loaded, run: () => { win.showControls = !win.showControls; } },
+        "text-enter": { on: () => textAt !== null, run: (t) => { textInput.text = t; textInput.accepted(); } },
+        "type-style": { on: () => activeLayer !== null && activeLayer.kind === "Type", run: (j) => win.setType(JSON.parse(j)) },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
         "close": { on: () => true, run: () => Qt.quit() }
@@ -1186,13 +1230,20 @@ ApplicationWindow {
         }
         FiliDockGroup {
             Layout.fillWidth: true
-            Layout.preferredHeight: win.curvesShown || win.adjustmentSliders.length > 3 ? 440 : win.adjustmentSliders.length > 0 ? 320 : 225
+            Layout.preferredHeight: win.curvesShown || win.adjustmentSliders.length > 3 ? 440 : win.adjustmentSliders.length > 0 ? 320 : win.shapeInfo !== null ? 400 : win.typeInfo !== null ? 460 : 225
             tabs: [Fili.tr("Properties"), Fili.tr("Adjustments"), Fili.tr("Navigator")]
             currentIndex: win.propertiesTab
             onTabClicked: i => win.propertiesTab = i
-            Item {
+            Flickable {
+                id: propsView
+                clip: true
+                contentHeight: propsColumn.height + 2 * FiliTheme.space3
+                KineticScroll {}
                 Column {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: FiliTheme.space3 }
+                    id: propsColumn
+                    x: FiliTheme.space3
+                    y: FiliTheme.space3
+                    width: propsView.width - 2 * FiliTheme.space3
                     spacing: FiliTheme.space3
                     // Curves: the channel, the graph, the point under the pointer, and a way back to the straight line
                     Column {
@@ -1364,6 +1415,74 @@ ApplicationWindow {
                                 }
                             }
                         }
+                        Column {
+                            id: typeSection
+                            visible: win.typeStyle !== null
+                            width: parent.width
+                            spacing: FiliTheme.space2
+                            Rectangle { width: parent.width; height: 1; color: FiliTheme.border }
+                            Text { text: Fili.tr("Character"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }
+                            FiliSelect {
+                                width: parent.width
+                                model: win.fontFamilies
+                                current: win.typeStyle ? win.typeStyle.font_family : ""
+                                onPicked: v => win.setType({ font: v })
+                            }
+                            PropSlider { label: Fili.tr("Size"); from: 6; to: 300; unit: " pt"; current: win.typeStyle ? win.typeStyle.size_pt : 12; onCommitted: n => win.setType({ size: n }) }
+                            PropSlider { label: Fili.tr("Tracking"); from: -100; to: 500; current: win.typeStyle ? win.typeStyle.tracking : 0; onCommitted: n => win.setType({ tracking: n }) }
+                            PropSlider {
+                                label: Fili.tr("Leading"); from: 0; to: 300; unit: " pt"
+                                current: win.typeStyle && win.typeStyle.leading_pt ? win.typeStyle.leading_pt : 0
+                                onCommitted: n => win.setType({ leading: n === 0 ? "auto" : n })
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: FiliTheme.space3
+                                FiliCheckBox { label: Fili.tr("Bold"); checked: win.typeStyle !== null && win.typeStyle.weight >= 600; onToggled: win.setType({ weight: checked ? 400 : 700 }) }
+                                FiliCheckBox { label: Fili.tr("Italic"); checked: win.typeStyle !== null && win.typeStyle.italic; onToggled: win.setType({ italic: !checked }) }
+                                FiliCheckBox { label: Fili.tr("Underline"); checked: win.typeStyle !== null && win.typeStyle.underline; onToggled: win.setType({ underline: !checked }) }
+                                FiliCheckBox { label: Fili.tr("Strikethrough"); checked: win.typeStyle !== null && win.typeStyle.strikethrough; onToggled: win.setType({ strikethrough: !checked }) }
+                            }
+                            Row {
+                                spacing: FiliTheme.space2
+                                Text { width: 76; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Color"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
+                                Rectangle { width: 28; height: 20; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: win.typeStyle ? win.colorHex(win.typeStyle.color) : "transparent"; border { width: 1; color: FiliTheme.border } }
+                                FiliButton { label: Fili.tr("Foreground"); onClicked: win.setType({ color: win.brushColor }) }
+                            }
+                            Text { text: Fili.tr("Paragraph"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }
+                            FiliSelect {
+                                width: parent.width
+                                model: [{ label: Fili.tr("Left"), value: "left" }, { label: Fili.tr("Center"), value: "center" }, { label: Fili.tr("Right"), value: "right" }, { label: Fili.tr("Justify"), value: "justify" }]
+                                current: win.typePara ? String(win.typePara.align).toLowerCase() : "left"
+                                onPicked: v => win.setType({ align: v })
+                            }
+                            PropSlider { label: Fili.tr("Space before"); from: 0; to: 100; unit: " pt"; current: win.typePara ? win.typePara.space_before_pt : 0; onCommitted: n => win.setType({ spaceBefore: n }) }
+                            PropSlider { label: Fili.tr("Space after"); from: 0; to: 100; unit: " pt"; current: win.typePara ? win.typePara.space_after_pt : 0; onCommitted: n => win.setType({ spaceAfter: n }) }
+                            PropSlider { label: Fili.tr("First line"); from: 0; to: 200; unit: " pt"; current: win.typePara ? win.typePara.first_line_indent_pt : 0; onCommitted: n => win.setType({ firstLineIndent: n }) }
+                            Flow {
+                                width: parent.width
+                                spacing: FiliTheme.space2
+                                readonly property string kind: win.typeInfo ? String(win.typeInfo.shape).toLowerCase() : ""
+                                FiliButton {
+                                    visible: parent.kind.indexOf("path") < 0
+                                    label: parent.kind.indexOf("box") >= 0 || parent.kind.indexOf("paragraph") >= 0 ? Fili.tr("Point Text") : Fili.tr("Paragraph Text")
+                                    onClicked: {
+                                        const b = win.typeInfo.bounds;
+                                        win.runCommand("type.edit", parent.kind.indexOf("box") >= 0 || parent.kind.indexOf("paragraph") >= 0 ? { layer: win.activeLayer.id, point: [b[0], b[1] + win.typeStyle.size_pt] } : { layer: win.activeLayer.id, box: [b[0], b[1], Math.max(b[2], 200), Math.max(b[3], 100)] });
+                                    }
+                                }
+                                FiliButton {
+                                    visible: parent.kind.indexOf("path") < 0 && win.pathShapeLayer() !== null
+                                    label: Fili.tr("Type on Path")
+                                    onClicked: win.runCommand("type.attachToPath", { layer: win.activeLayer.id, shape: win.pathShapeLayer().id })
+                                }
+                                FiliButton {
+                                    visible: parent.kind.indexOf("path") >= 0
+                                    label: Fili.tr("Release from Path")
+                                    onClicked: win.runCommand("type.detachFromPath", { layer: win.activeLayer.id })
+                                }
+                            }
+                        }
                         Item {
                             width: parent.width
                             height: 26
@@ -1383,6 +1502,7 @@ ApplicationWindow {
                         Text { width: parent.width; elide: Text.ElideRight; text: Fili.tr("Canvas") + "   " + win.docSize.w + " × " + win.docSize.h + " px   ·   RGB Color 8 bit"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
                     }
                 }
+                FiliScrollBar { flick: propsView; anchors { top: parent.top; bottom: parent.bottom; right: parent.right } }
             }
             Column {
                 FiliSidebarRow { label: Fili.tr("Curves"); enabled: canvas.loaded; onClicked: win.runAction("adjust-curves") }
@@ -1829,7 +1949,7 @@ ApplicationWindow {
                 if (text !== "" && win.textAt && win.textAt.layer !== null)
                     canvas.run("type.edit", JSON.stringify({ layer: win.textAt.layer, text: text }));
                 else if (text !== "" && win.textAt)
-                    canvas.run("type.create", JSON.stringify({ x: Math.round(win.textAt.doc[0]), y: Math.round(win.textAt.doc[1]), text: text, size: win.textSize, color: win.brushColor, font: win.textFont, weight: win.textBold ? 700 : 400, italic: win.textItalic }));
+                    canvas.run("type.create", JSON.stringify(Object.assign(win.textAt.box ? { box: win.textAt.box } : {}, { x: Math.round(win.textAt.doc[0]), y: Math.round(win.textAt.doc[1]), text: text, size: win.textSize, color: win.brushColor, font: win.textFont, weight: win.textBold ? 700 : 400, italic: win.textItalic })));
                 win.textAt = null;
             }
         }

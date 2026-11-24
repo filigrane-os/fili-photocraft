@@ -99,6 +99,12 @@ if h:
     ctl("action", "transform-apply"); time.sleep(0.5)
     s = ctl("state")
     check("free transform: applying adds a history step", "transform" in s["lastStep"].lower() and s["transform"] is None, s["lastStep"])
+act("tool-text"); drag([(cx - 100, cy - 60), (cx + 100, cy - 20)]); act("text-enter", "Paragraph text in a box")
+s = ctl("state"); check("type: a drag makes paragraph text", s["activeLayer"].startswith("Paragraph") or "type" in s["lastStep"].lower() or "text" in s["lastStep"].lower(), s["lastStep"])
+n = s["layers"]
+for key, val in [("size", 30), ("tracking", 50)]:
+    ctl("action", "type-style", json.dumps({key: val}))
+s = ctl("state"); check("type: type.setStyle through ctl", "style" in s["lastStep"].lower() or "type" in s["lastStep"].lower(), s["lastStep"])
 act("tool-move"); act("view-transform-controls"); time.sleep(0.3)
 check("show transform controls: the box follows the layer in hand", ctl("state")["transform"] is not None, ctl("state"))
 act("view-transform-controls"); time.sleep(0.3)

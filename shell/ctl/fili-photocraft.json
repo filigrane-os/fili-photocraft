@@ -796,6 +796,14 @@
       "label": "Show Transform Controls"
     },
     {
+      "name": "text-enter",
+      "args": "TEXT"
+    },
+    {
+      "name": "type-style",
+      "args": "JSON"
+    },
+    {
       "name": "transform-apply"
     },
     {

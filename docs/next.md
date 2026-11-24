@@ -56,8 +56,8 @@ Code:
 2. **Transform on screen**: done 2026-11-24 (Edit > Free Transform, Ctrl+T: box with 8 handles, drag inside moves, just outside a corner
    rotates, Enter/Escape; the numeric dialog is Edit > Transform…). Not yet done for the selection (`select.transformSelection`).
 3. **Move > Show Transform Controls**: done (options bar checkbox and View menu).
-4. **Text**: a character/paragraph panel (`type.setStyle`: size, tracking, leading, alignment, colour of the existing layer), paragraph
-   text (`box`), text on a path.
+4. **Text**: done (Properties > Character/Paragraph for a Type layer, paragraph text by dragging with the Type tool or the button, Type on
+   Path to the first shape layer under it). Properties scrolls now. Seen only through `ctl`, not on a capture.
 5. **Layer styles**: a dialog per effect with all its parameters (today the menu applies the defaults), Effects rows in the layer list
    (the reference shows "Effects > Drop Shadow" under a layer).
 6. **Masks**: a mask thumbnail next to the layer thumbnail, painting on the mask (`target: "mask"` of the stroke commands), the
