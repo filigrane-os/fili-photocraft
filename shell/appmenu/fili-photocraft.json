@@ -156,6 +156,10 @@
           "exec": "fili-photocraft ctl --pid %pid action edit-transform-numeric"
         },
         {
+          "label": "Warp…",
+          "exec": "fili-photocraft ctl --pid %pid action edit-warp"
+        },
+        {
           "sep": true
         },
         {
@@ -463,6 +467,59 @@
           ]
         },
         {
+          "label": "Stack Mode",
+          "children": [
+            {
+              "label": "None",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-none"
+            },
+            {
+              "label": "Entropy",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-entropy"
+            },
+            {
+              "label": "Kurtosis",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-kurtosis"
+            },
+            {
+              "label": "Maximum",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-maximum"
+            },
+            {
+              "label": "Mean",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-mean"
+            },
+            {
+              "label": "Median",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-median"
+            },
+            {
+              "label": "Minimum",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-minimum"
+            },
+            {
+              "label": "Range",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-range"
+            },
+            {
+              "label": "Skewness",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-skewness"
+            },
+            {
+              "label": "Standard Deviation",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-standard-deviation"
+            },
+            {
+              "label": "Summation",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-summation"
+            },
+            {
+              "label": "Variance",
+              "exec": "fili-photocraft ctl --pid %pid action layer-stack-variance"
+            }
+          ]
+        },
+        {
           "label": "Smart Filter",
           "children": [
             {
@@ -513,6 +570,10 @@
         },
         {
           "sep": true
+        },
+        {
+          "label": "Duplicate Layer to New Document",
+          "exec": "fili-photocraft ctl --pid %pid action layer-duplicate-new"
         },
         {
           "label": "Duplicate Layer to New Document",
@@ -727,6 +788,13 @@
     {
       "label": "Filter",
       "children": [
+        {
+          "label": "Camera Raw Filter…",
+          "exec": "fili-photocraft ctl --pid %pid action filter-camera-raw"
+        },
+        {
+          "sep": true
+        },
         {
           "label": "Blur",
           "children": [

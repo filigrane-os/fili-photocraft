@@ -26,6 +26,18 @@ simple=[
  ("layer-smart-update","Update Modified Content","layer.smartObjects.updateModifiedContent","{}",None),("layer-smart-embed-linked","Embed All Linked","layer.smartObjects.embedAllLinked","{}",None),
  ("layer-smart-filters-toggle","Disable Smart Filters","layer.smartFilter.disableSmartFilters","{}",None),("layer-smart-filters-clear","Clear Smart Filters","layer.smartFilter.clearSmartFilters","{}",None),
  ("layer-style-satin","Satin","layer.layerStyle.satin","{}",None),("layer-style-pattern-overlay","Pattern Overlay","layer.layerStyle.patternOverlay","{}",None),
+ ("layer-stack-none","None","layer.smartObjects.stackMode.none","{}",None),
+ ("layer-stack-entropy","Entropy","layer.smartObjects.stackMode.entropy","{}",None),
+ ("layer-stack-kurtosis","Kurtosis","layer.smartObjects.stackMode.kurtosis","{}",None),
+ ("layer-stack-maximum","Maximum","layer.smartObjects.stackMode.maximum","{}",None),
+ ("layer-stack-mean","Mean","layer.smartObjects.stackMode.mean","{}",None),
+ ("layer-stack-median","Median","layer.smartObjects.stackMode.median","{}",None),
+ ("layer-stack-minimum","Minimum","layer.smartObjects.stackMode.minimum","{}",None),
+ ("layer-stack-range","Range","layer.smartObjects.stackMode.range","{}",None),
+ ("layer-stack-skewness","Skewness","layer.smartObjects.stackMode.skewness","{}",None),
+ ("layer-stack-standard-deviation","Standard Deviation","layer.smartObjects.stackMode.standardDeviation","{}",None),
+ ("layer-stack-summation","Summation","layer.smartObjects.stackMode.summation","{}",None),
+ ("layer-stack-variance","Variance","layer.smartObjects.stackMode.variance","{}",None),
  ("layer-group","Group Layers","layer.groupLayers","{}",None),("layer-merge-down","Merge Down","layer.mergeDown","{}",None),("layer-merge-visible","Merge Visible","layer.mergeVisible","{}",None),
  ("layer-flatten","Flatten Image","layer.flattenImage","{}",None),("layer-bring-forward","Bring Forward","layer.arrange.bringForward","{}",None),("layer-send-backward","Send Backward","layer.arrange.sendBackward","{}",None),
  ("layer-bring-to-front","Bring to Front","layer.arrange.bringToFront","{}",None),("layer-send-to-back","Send to Back","layer.arrange.sendToBack","{}",None),("layer-rasterize","Rasterize Layer","layer.rasterize.layer","{}",None),
@@ -208,7 +220,7 @@ lab["select-quick-mask"]=("Edit in Quick Mask Mode","Q")
 lab["select-transform"]=("Transform Selection",None)
 lab["select-refine-edge"]=("Select and Mask…",None)
 # Hand-written actions of the File menu (their code is in Main.qml, outside the generated blocks)
-for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("layer-duplicate-new","Duplicate Layer to New Document",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
+for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("filter-camera-raw","Camera Raw Filter…",None),("edit-warp","Warp…",None),("layer-duplicate-new","Duplicate Layer to New Document",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
     lab[a_]=(l_,k_)
 lab["layer-smart-replace"]=("Replace Contents…",None)
 lab["layer-smart-export"]=("Export Contents…",None)
@@ -230,7 +242,7 @@ open_e=[e for e in menus['File']['children'] if 'action open' in e.get('exec',''
 close_e=[e for e in menus['File']['children'] if 'action close' in e.get('exec','')][0]
 menus['File']['children']=[mk("file-new"),open_e,mk("file-open-recent"),SEP,mk("file-save"),mk("save-copy"),mk("export-layers"),mk("file-export-as"),mk("file-quick-export"),mk("file-save-web"),SEP,mk("file-batch"),mk("settings"),SEP,mk("file-close-document"),close_e]
 undo=[e for e in menus['Edit']['children'] if 'action undo' in e.get('exec','')][0]; redo=[e for e in menus['Edit']['children'] if 'action redo' in e.get('exec','')][0]
-menus['Edit']['children']=[undo,redo,SEP]+[mk(a) for a in ["edit-cut","edit-copy","edit-copy-merged","edit-paste","edit-paste-in-place","edit-clear"]]+[SEP]+[mk(a) for a in ["edit-fill-foreground","edit-fill-background","edit-stroke","edit-content-aware-fill"]]+[SEP,mk("edit-free-transform"),mk("edit-transform-numeric"),SEP,sub("History",["history-step-backward","history-step-forward",None,"history-new-snapshot","history-clear"])]
+menus['Edit']['children']=[undo,redo,SEP]+[mk(a) for a in ["edit-cut","edit-copy","edit-copy-merged","edit-paste","edit-paste-in-place","edit-clear"]]+[SEP]+[mk(a) for a in ["edit-fill-foreground","edit-fill-background","edit-stroke","edit-content-aware-fill"]]+[SEP,mk("edit-free-transform"),mk("edit-transform-numeric"),mk("edit-warp"),SEP,sub("History",["history-step-backward","history-step-forward",None,"history-new-snapshot","history-clear"])]
 image={"label":"Image","children":[sub("Mode",["image-mode-rgb","image-mode-grayscale","image-mode-cmyk","image-mode-lab",None,"image-bits-eight","image-bits-sixteen"]),SEP,
   mk("image-size"),mk("image-canvas-size"),sub("Image Rotation",["image-rotate-cw","image-rotate-ccw","image-rotate-half-turn",None,"image-flip-horizontal","image-flip-vertical"]),mk("image-crop-selection"),mk("image-trim"),mk("image-reveal-all"),SEP,
   mk("image-auto-tone"),mk("image-auto-contrast"),mk("image-auto-color")]}
@@ -240,11 +252,13 @@ lay_new=[mk(a) for a in ["layer-new","layer-duplicate","layer-duplicate-new","la
   sub("Layer Style",["layer-style-drop-shadow","layer-style-inner-shadow","layer-style-outer-glow","layer-style-inner-glow","layer-style-bevel-emboss",None,"layer-style-color-overlay","layer-style-gradient-overlay","layer-style-pattern-overlay","layer-style-satin","layer-style-stroke",None,"layer-style-copy","layer-style-paste","layer-style-clear"]),
   sub("Layer Mask",["layer-mask-reveal-all","layer-mask-hide-all","layer-mask-reveal-selection","layer-mask-hide-selection",None,"layer-mask-apply","layer-mask-delete"]),
   sub("Smart Objects",["layer-smart-convert","layer-smart-to-layers","layer-smart-rasterize",None,"layer-smart-edit","layer-smart-replace","layer-smart-reset","layer-smart-copy",None,"layer-smart-update","layer-smart-embed-linked","layer-smart-export"]),
+  sub("Stack Mode",["layer-stack-none", "layer-stack-entropy", "layer-stack-kurtosis", "layer-stack-maximum", "layer-stack-mean", "layer-stack-median", "layer-stack-minimum", "layer-stack-range", "layer-stack-skewness", "layer-stack-standard-deviation", "layer-stack-summation", "layer-stack-variance"]),
   sub("Smart Filter",["layer-smart-filters-toggle","layer-smart-filters-clear"]),
   mk("layer-clipping-create"),mk("layer-clipping-release"),mk("layer-link"),SEP,
   sub("Arrange",["layer-bring-to-front","layer-bring-forward","layer-send-backward","layer-send-to-back"]),SEP]+lay+[SEP]+[mk(a) for a in ["layer-rasterize","layer-merge-down","layer-merge-visible","layer-flatten"]]
 menus['Layer']['children']=[e for e in lay_new if not (e.get("sep") and False)]
 flt={"label":"Filter","children":[
+ mk("filter-camera-raw"),SEP,
  sub("Blur",["filter-blur","filter-blur-more",None,"filter-gaussian-blur","filter-box-blur","filter-motion-blur","filter-surface-blur"]),
  sub("Sharpen",["filter-sharpen","filter-sharpen-more","filter-sharpen-edges",None,"filter-unsharp-mask","filter-smart-sharpen"]),
  sub("Noise",["filter-add-noise","filter-median","filter-despeckle"]),

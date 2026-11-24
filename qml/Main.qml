@@ -642,6 +642,29 @@ ApplicationWindow {
         { key: "contrast", label: "Contrast (%)", min: 0, max: 100 }, { key: "shiftEdge", label: "Shift edge (%)", min: -100, max: 100 }]
     function openSelectMask() { smValues = { radius: 0, smooth: 0, feather: 0, contrast: 0, shiftEdge: 0 }; smToMask = false; selectMaskDialog.open(); }
     function smPreview() { canvas.previewSelection("select.refineEdge", JSON.stringify(smValues)); }
+    // Camera Raw filter: develop sliders in groups, previewed live; OK applies `filter.cameraRaw`
+    property var rawValues: ({})
+    readonly property var rawSliders: [
+        { group: "Basic", key: "temperature", label: "Temperature", min: -100, max: 100 }, { key: "tint", label: "Tint", min: -100, max: 100 }, { key: "exposure", label: "Exposure", min: -5, max: 5, scale: 100 },
+        { key: "contrast", label: "Contrast", min: -100, max: 100 }, { key: "highlights", label: "Highlights", min: -100, max: 100 }, { key: "shadows", label: "Shadows", min: -100, max: 100 },
+        { key: "whites", label: "Whites", min: -100, max: 100 }, { key: "blacks", label: "Blacks", min: -100, max: 100 }, { key: "texture", label: "Texture", min: -100, max: 100 },
+        { key: "clarity", label: "Clarity", min: -100, max: 100 }, { key: "dehaze", label: "Dehaze", min: -100, max: 100 }, { key: "vibrance", label: "Vibrance", min: -100, max: 100 }, { key: "saturation", label: "Saturation", min: -100, max: 100 },
+        { group: "Detail", key: "sharpenAmount", label: "Sharpening", min: 0, max: 150 }, { key: "sharpenMasking", label: "Masking", min: 0, max: 100 },
+        { key: "noiseLuminance", label: "Noise reduction", min: 0, max: 100 }, { key: "noiseColor", label: "Color noise", min: 0, max: 100 },
+        { group: "Effects", key: "grainAmount", label: "Grain", min: 0, max: 100 }, { key: "vignetteAmount", label: "Vignette", min: -100, max: 100 }
+    ]
+    function openRaw() { rawValues = {}; rawDialog.open(); }
+    function rawPreview() { canvas.preview("filter.cameraRaw", JSON.stringify(rawValues)); }
+    // Warp: a preset shape and its bend (`edit.transform.warp`; on a type layer it sets the Warp Text)
+    readonly property var warpStyles: ["arc", "arcLower", "arcUpper", "arch", "bulge", "shellLower", "shellUpper", "flag", "wave", "fish", "rise", "fisheye", "inflate", "squeeze", "twist", "cylinder"].map(n => ({ label: Fili.tr(n.charAt(0).toUpperCase() + n.slice(1).replace(/([A-Z])/g, " $1")), value: n }))
+    function openWarp() {
+        paramSpec = { cmd: "edit.transform.warp", title: "Warp", fields: [{ key: "bend", label: "Bend (%)", value: 50 }, { key: "hDistort", label: "Horizontal distortion (%)", value: 0 }, { key: "vDistort", label: "Vertical distortion (%)", value: 0 }], extra: {} };
+        paramValues = ["50", "0", "0"];
+        paramUseFg = false; paramUseGradient = false; paramUsePattern = false;
+        paramSelects = [{ key: "style", label: "Style", options: warpStyles, value: "arc" }];
+        paramSelectValues = ["arc"];
+        paramDialog.open();
+    }
     // Layer styles: the parameters of each effect the editor shows. `path` reads the value in the effect data of `layer.layerStyle` (dots go
     // into sub-objects), `scale` turns it into the unit the command takes; `def` is used when the effect does not have it.
     readonly property var effectSpecs: ({
@@ -833,6 +856,42 @@ ApplicationWindow {
                 }
             }
             FiliCheckBox { label: Fili.tr("Output to a layer mask"); checked: win.smToMask; onToggled: win.smToMask = !win.smToMask }
+        }
+    }
+    FiliDialog {
+        id: rawDialog
+        title: Fili.tr("Camera Raw Filter")
+        confirmLabel: Fili.tr("OK")
+        cardWidth: 400
+        onAccepted: { canvas.endPreview(); if (Object.keys(win.rawValues).length > 0) win.runCommand("filter.cameraRaw", win.rawValues); }
+        onRejected: canvas.endPreview()
+        Flickable {
+            width: parent ? parent.width : 360
+            height: 380
+            clip: true
+            contentHeight: rawColumn.height
+            KineticScroll {}
+            Column {
+                id: rawColumn
+                width: parent.width - 12
+                spacing: FiliTheme.space2
+                Repeater {
+                    model: win.rawSliders
+                    Column {
+                        required property var modelData
+                        width: parent.width
+                        spacing: FiliTheme.space2
+                        Text { visible: modelData.group !== undefined; text: Fili.tr(modelData.group ?? ""); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }
+                        PropSlider {
+                            label: Fili.tr(modelData.label)
+                            from: modelData.min * (modelData.scale ?? 1)
+                            to: modelData.max * (modelData.scale ?? 1)
+                            current: (win.rawValues[modelData.key] ?? 0) * (modelData.scale ?? 1)
+                            onCommitted: n => { const v = Object.assign({}, win.rawValues); v[modelData.key] = n / (modelData.scale ?? 1); win.rawValues = v; win.rawPreview(); }
+                        }
+                    }
+                }
+            }
         }
     }
     FiliDialog {
@@ -1138,6 +1197,18 @@ ApplicationWindow {
         "layer-smart-filters-clear": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartFilter.clearSmartFilters", {}) },
         "layer-style-satin": { on: () => canvas.loaded, run: () => win.runCommand("layer.layerStyle.satin", {}) },
         "layer-style-pattern-overlay": { on: () => canvas.loaded, run: () => win.runCommand("layer.layerStyle.patternOverlay", {}) },
+        "layer-stack-none": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.none", {}) },
+        "layer-stack-entropy": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.entropy", {}) },
+        "layer-stack-kurtosis": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.kurtosis", {}) },
+        "layer-stack-maximum": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.maximum", {}) },
+        "layer-stack-mean": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.mean", {}) },
+        "layer-stack-median": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.median", {}) },
+        "layer-stack-minimum": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.minimum", {}) },
+        "layer-stack-range": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.range", {}) },
+        "layer-stack-skewness": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.skewness", {}) },
+        "layer-stack-standard-deviation": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.standardDeviation", {}) },
+        "layer-stack-summation": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.summation", {}) },
+        "layer-stack-variance": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.stackMode.variance", {}) },
         "layer-group": { on: () => canvas.loaded, run: () => win.runCommand("layer.groupLayers", {}) },
         "layer-merge-down": { on: () => canvas.loaded, run: () => win.runCommand("layer.mergeDown", {}) },
         "layer-merge-visible": { on: () => canvas.loaded, run: () => win.runCommand("layer.mergeVisible", {}) },
@@ -1266,6 +1337,10 @@ ApplicationWindow {
         "export-preset": { on: () => canvas.loaded, run: (j) => { const o = JSON.parse(j); if (o.name && o.save) { if (o.format) win.exportFormat = o.format; if (o.quality) win.exportQuality = o.quality; if (o.scale) win.exportScale = o.scale; win.saveExportPreset(o.name); } else if (o.name) win.applyExportPreset(o.name); if (o.path) win.exportTo(o.path); } },
         "layer-to-document": { on: () => activeLayer !== null && sessionInfo.documents && sessionInfo.documents.length > 1, run: (i) => win.copyLayerToDocument(activeLayer.id, Number(i || 0)) },
         "layer-duplicate-new": { on: () => activeLayer !== null, run: () => win.runCommand("layer.duplicate", { layer: activeLayer.id, document: "new" }) },
+        "filter-camera-raw": { on: () => canvas.loaded, run: () => win.openRaw() },
+        "raw-set": { on: () => rawDialog.visible, run: (j) => { win.rawValues = Object.assign({}, win.rawValues, JSON.parse(j)); win.rawPreview(); } },
+        "raw-accept": { on: () => rawDialog.visible, run: () => rawDialog.accept() },
+        "edit-warp": { on: () => activeLayer !== null, run: () => win.openWarp() },
         "file-batch": { on: () => true, run: () => batchDialog.open() },
         "batch-run": { on: () => true, run: (j) => { const o = JSON.parse(j); Fili.runBatch(o.actions, o.input, o.output, o.format || "", o.quality || 0); } },
         "file-quick-export": { on: () => canvas.loaded, run: () => quickExportDialog.open() },

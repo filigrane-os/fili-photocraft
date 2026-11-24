@@ -49,38 +49,14 @@ panel icons, status bar. The menu lives in the fili-bar (fallback menu `shell/ap
 
 ## Left to do
 
-Code:
-1. **Edit a shape**: Properties has a Shape section (fill/stroke from the foreground colour or none, stroke width, radius, sides, star
-   ratio through `shape.edit`), written 2026-11-24 but **not yet seen on a capture** (check it live). Still open: the same live
-   parameters as options of the shape tools, a colour picker per paint.
-2. **Transform on screen**: done 2026-11-24 (Edit > Free Transform, Ctrl+T: box with 8 handles, drag inside moves, just outside a corner
-   rotates, Enter/Escape; the numeric dialog is Edit > Transform…). Not yet done for the selection (`select.transformSelection`).
-3. **Move > Show Transform Controls**: done (options bar checkbox and View menu).
-4. **Text**: done (Properties > Character/Paragraph for a Type layer, paragraph text by dragging with the Type tool or the button, Type on
-   Path to the first shape layer under it). Properties scrolls now. Seen only through `ctl`, not on a capture.
-5. **Layer styles**: done (Effects rows under the layer, a click opens an editor of the numbers of the effect; colour only through "use the
-   foreground colour"). Still open: blend mode, contour, gradient/pattern pickers, Satin (no command), per-effect eye.
-6. **Masks**: done (mask picture next to the layer's in the list, a click makes the mask the paint target for strokes, bucket and gradient;
-   a click on an alpha channel in Channels does the same; `ctl action paint-target`). Needs fili-ui `FiliLayerRow.maskThumbnail`
-   (commit on `layer-row`).
-7. **Adjustment layers**: done (Selective Color, Channel Mixer, Gradient Map, Color Lookup have their controls in Properties and in the
-   Adjustments tab/menu; Adjustment visible and Clip to layer below for every adjustment; `ctl action adjustment-set`).
-8. **Smart objects and filters**: menu entries done (Layer > Smart Objects: convert, to layers, rasterize, edit/replace/export contents, reset
-   transform, via copy, update, embed linked; Layer > Smart Filter: disable/clear). Still open: a row per smart filter in the list with its eye
-   and parameters (`layer.smartFilter.setParams|setVisible|move`), warps, stack modes, Camera RAW-style develop.
-9. **Selection**: marching ants done (edges of the mask, black/white dashes), Quick Mask (Q, Select menu; painting goes to `target: quickMask`),
-   Save/Load Selection (Select menu and Channels panel). Select and Mask workspace: not done (Refine Edge dialog only).
-10. **Open/save**: done: tabs for several documents (open adds a tab, switch, close; Ctrl+W closes the tab, Ctrl+Q quits), File > Save (confirms
-    then replaces the file, Save a Copy asks for a name), Open Recent (dialog; list kept in `recent.json` of the state folder), drop files on the
-    window, Quick Export and Save for Web (format from the extension). Not done: drag and drop of layers between documents, export presets
-    (`file.export.presets.*`), `photocraft-cli batch` entry. Note: `file.saveACopy` with overwrite does not clear the dirty dot.
-11. **Settings**: done (File > Settings… opens `~/.config/filigrane/fili-photocraft.toml`, a commented one is written the first time; `[brush]` size,
-    hardness, opacity, flow, `[view]` rulers; View > Rulers, Ctrl+R). Units and autosave are not settings yet (no feature behind them).
-12. **Header/footer**: decided: the options bar stays the top of the window, so the standard header is not shown whatever `fili-theme header`
-    says (the footer follows `fili-theme footer`). Every command is reachable from the fili-bar menu and shortcuts, as the rules ask.
-13. **Brief for Lia**: done (`shell/lia/fili-photocraft.md`: pointer examples, dialogs and panels as actions).
-14. Translations: done (`src/i18n.rs` as in the other applications, `i18n/fr.json` with the texts of the window; `Fili.tr` now translates). The
-    menu of the fili-bar is the fallback file and is not translated here.
+Code: everything of the first list is done (2026-11-24, tested with `make test` and `make test-tools`, **not yet seen on a capture**):
+shape live options and colour dialog, on-screen Free Transform (also for the selection) and Show Transform Controls, type panel, layer
+style editor (blend, contour, gradient, pattern, Satin, eye and delete per effect), masks and alpha channels as paint targets,
+adjustment layers, smart objects and filters (a row per filter), marching ants, Quick Mask, Save/Load Selection, Select and Mask,
+tabs for several documents with layers dragged between them, Save, Open Recent, Export As with presets, Quick Export, Save for Web,
+Batch, Camera Raw Filter, Warp, stack modes, settings, header decision, brief for Lia, French translation.
+Still open: puppet and perspective warp of smart objects, the Camera Raw curves/HSL/grading panels, Camera Raw as a smart filter on
+a layer with its own editor, units and autosave settings, the menu of the fili-bar in French.
 
 Publishing (outward actions: ask the user first, he tests everything live before any tag):
 15. Merge `layer-row` of **fili-ui** into its `main` (it is 0.5.0: image editor parts, `FiliTabBar.maxTabWidth`, icons; CHANGELOG already

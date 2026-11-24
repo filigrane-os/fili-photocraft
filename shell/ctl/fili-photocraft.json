@@ -472,6 +472,54 @@
       "label": "Pattern Overlay"
     },
     {
+      "name": "layer-stack-none",
+      "label": "None"
+    },
+    {
+      "name": "layer-stack-entropy",
+      "label": "Entropy"
+    },
+    {
+      "name": "layer-stack-kurtosis",
+      "label": "Kurtosis"
+    },
+    {
+      "name": "layer-stack-maximum",
+      "label": "Maximum"
+    },
+    {
+      "name": "layer-stack-mean",
+      "label": "Mean"
+    },
+    {
+      "name": "layer-stack-median",
+      "label": "Median"
+    },
+    {
+      "name": "layer-stack-minimum",
+      "label": "Minimum"
+    },
+    {
+      "name": "layer-stack-range",
+      "label": "Range"
+    },
+    {
+      "name": "layer-stack-skewness",
+      "label": "Skewness"
+    },
+    {
+      "name": "layer-stack-standard-deviation",
+      "label": "Standard Deviation"
+    },
+    {
+      "name": "layer-stack-summation",
+      "label": "Summation"
+    },
+    {
+      "name": "layer-stack-variance",
+      "label": "Variance"
+    },
+    {
       "name": "layer-group",
       "label": "Group Layers"
     },
@@ -988,6 +1036,21 @@
     {
       "name": "layer-duplicate-new",
       "label": "Duplicate Layer to New Document"
+    },
+    {
+      "name": "filter-camera-raw",
+      "label": "Camera Raw Filter…"
+    },
+    {
+      "name": "raw-set",
+      "args": "JSON"
+    },
+    {
+      "name": "raw-accept"
+    },
+    {
+      "name": "edit-warp",
+      "label": "Warp…"
     },
     {
       "name": "file-batch",
