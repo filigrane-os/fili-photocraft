@@ -216,6 +216,10 @@ ApplicationWindow {
     // Pen: clicks add the corners of a path, Enter or a double click (or a click on the first point) closes it into a shape layer
     // Fill and outline of a new shape: the foreground colour fills it, the background colour outlines it
     function shapeParams(p) {
+        // Live shape: the radius of a rounded rectangle, the sides of a polygon or star, the inner ratio of a star
+        if (p.kind === "roundedRect") p.radius = shapeCornerRadius;
+        if (p.kind === "polygon" || p.kind === "star") p.sides = shapeSides;
+        if (p.kind === "star") p.starRatio = shapeStarRatio / 100;
         p.fill = shapeFill ? brushColor : null;
         p.stroke = shapeStroke ? { color: bgColor, width: shapeStrokeWidth } : null;
         return p;
@@ -389,6 +393,9 @@ ApplicationWindow {
     property real brushOpacity: 1
     property real brushFlow: 1
     property bool shapeFill: true
+    property int shapeCornerRadius: 20
+    property int shapeSides: 5
+    property int shapeStarRatio: 50
     property bool shapeStroke: false
     property int shapeStrokeWidth: 4
     property string brushColor: "#000000"
@@ -724,6 +731,40 @@ ApplicationWindow {
         }
     }
     // END generated dialogs items
+    // Colour picker dialog: the swatches of the library and a hex field; `colorPickApply(hex)` receives the choice
+    property var colorPickApply: null
+    property string colorPickValue: "#000000"
+    function pickColor(initial, apply) { colorPickValue = initial && String(initial).charAt(0) === "#" ? initial : "#000000"; colorPickApply = apply; colorPickDialog.open(); }
+    FiliDialog {
+        id: colorPickDialog
+        title: Fili.tr("Color")
+        confirmLabel: Fili.tr("OK")
+        cardWidth: 360
+        onAccepted: { if (win.colorPickApply && /^#[0-9a-fA-F]{6}$/.test(win.colorPickValue)) win.colorPickApply(win.colorPickValue.toLowerCase()); }
+        Column {
+            width: parent ? parent.width : 320
+            spacing: FiliTheme.space2
+            Row {
+                spacing: FiliTheme.space2
+                Rectangle { width: 28; height: 28; radius: 3; color: /^#[0-9a-fA-F]{6}$/.test(win.colorPickValue) ? win.colorPickValue : "transparent"; border { width: 1; color: FiliTheme.border } }
+                FiliTextField { width: 120; text: win.colorPickValue; onTextChanged: win.colorPickValue = text; onAccepted: colorPickDialog.accept() }
+                FiliButton { label: Fili.tr("Foreground"); onClicked: win.colorPickValue = win.brushColor }
+            }
+            Flow {
+                width: parent.width
+                spacing: 3
+                Repeater {
+                    model: win.swatchGroups.length > 0 ? win.swatchGroups[0].swatches : []
+                    Rectangle {
+                        required property var modelData
+                        width: 18; height: 18; radius: 2; color: modelData.hex
+                        border { width: win.colorPickValue === modelData.hex ? 2 : 1; color: win.colorPickValue === modelData.hex ? FiliTheme.accentColor : FiliTheme.border }
+                        MouseArea { anchors.fill: parent; onClicked: win.colorPickValue = parent.modelData.hex }
+                    }
+                }
+            }
+        }
+    }
     FiliDialog {
         id: saveConfirm
         title: Fili.tr("Save")
@@ -1004,6 +1045,7 @@ ApplicationWindow {
         "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
+        "pick-color": { on: () => true, run: (c) => win.pickColor(c, hex => { win.brushColor = hex; }) },
         "view-rulers": { on: () => true, run: () => { win.showRulers = !win.showRulers; } },
         "settings": { on: () => true, run: () => Fili.openSettings() },
         "open-file": { on: () => true, run: (path) => win.openFile(path) },
@@ -1149,6 +1191,16 @@ ApplicationWindow {
                     MouseArea { anchors.fill: parent; onClicked: win.brushColor = parent.modelData }
                 }
             }
+        }
+        Row {
+            visible: win.tool === "rounded" || win.tool === "polygon" || win.tool === "star"
+            spacing: FiliTheme.space3
+            Text { visible: win.tool === "rounded"; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Radius") + " " + win.shapeCornerRadius + " px"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text }
+            FiliSlider { visible: win.tool === "rounded"; width: 100; anchors.verticalCenter: parent.verticalCenter; value: win.shapeCornerRadius / 200; onMoved: v => win.shapeCornerRadius = Math.round(v * 200) }
+            Text { visible: win.tool !== "rounded"; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Sides") + " " + win.shapeSides; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text }
+            FiliSlider { visible: win.tool !== "rounded"; width: 100; anchors.verticalCenter: parent.verticalCenter; value: (win.shapeSides - 3) / 27; onMoved: v => win.shapeSides = Math.round(3 + v * 27) }
+            Text { visible: win.tool === "star"; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Star ratio") + " " + win.shapeStarRatio + " %"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text }
+            FiliSlider { visible: win.tool === "star"; width: 100; anchors.verticalCenter: parent.verticalCenter; value: (win.shapeStarRatio - 1) / 99; onMoved: v => win.shapeStarRatio = Math.round(1 + v * 99) }
         }
         Row {
             visible: win.shapeTool || win.tool === "pen"
@@ -1655,6 +1707,10 @@ ApplicationWindow {
                                         Text { anchors.centerIn: parent; visible: paintRow.paint === null || paintRow.paint === undefined; text: "\u2205"; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
                                     }
                                     FiliButton {
+                                        label: Fili.tr("Color")
+                                        onClicked: win.pickColor(win.shapeSolid(paintRow.paint), hex => win.editShape(paintRow.modelData.key === "fill" ? { fill: hex } : { stroke: { color: hex, width: win.shapeInfo.stroke ? win.shapeInfo.stroke.width : 4 } }))
+                                    }
+                                    FiliButton {
                                         label: Fili.tr("Foreground")
                                         onClicked: win.editShape(paintRow.modelData.key === "fill" ? { fill: win.brushColor } : { stroke: { color: win.brushColor, width: win.shapeInfo.stroke ? win.shapeInfo.stroke.width : 4 } })
                                     }
@@ -1739,6 +1795,7 @@ ApplicationWindow {
                                 spacing: FiliTheme.space2
                                 Text { width: 76; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Color"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
                                 Rectangle { width: 28; height: 20; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: win.typeStyle ? win.colorHex(win.typeStyle.color) : "transparent"; border { width: 1; color: FiliTheme.border } }
+                                FiliButton { label: Fili.tr("Color"); onClicked: win.pickColor(win.typeStyle ? win.colorHex(win.typeStyle.color) : "#000000", hex => win.setType({ color: hex })) }
                                 FiliButton { label: Fili.tr("Foreground"); onClicked: win.setType({ color: win.brushColor }) }
                             }
                             Text { text: Fili.tr("Paragraph"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }

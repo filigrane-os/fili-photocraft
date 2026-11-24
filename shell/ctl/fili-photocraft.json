@@ -901,6 +901,10 @@
       "name": "transform-cancel"
     },
     {
+      "name": "pick-color",
+      "args": "[COLOR]"
+    },
+    {
       "name": "view-rulers",
       "label": "Rulers",
       "keys": "Ctrl+R"

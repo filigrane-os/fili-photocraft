@@ -77,6 +77,9 @@ act("tool-bucket"); s = drag([(cx, cy)]); check("paint bucket: a click", "bucket
 before = s["layers"]
 for tool in ("rect", "rounded", "shapeellipse", "triangle", "star", "polygon"):
     act("tool-" + tool); n = ctl("state")["layers"]; s = drag(box); check(f"{tool}: a drag adds a shape layer", s["layers"] == n + 1, s["layers"])
+act("pick-color", "#336699"); act("tool-star"); n = ctl("state")["layers"]; s = drag(box)
+check("shape options: a star with the options of the tool", s["layers"] == n + 1 and s["error"] == "", s["error"])
+act("tool-rounded"); n = ctl("state")["layers"]; s = drag(box); check("shape options: rounded rectangle with a radius", s["layers"] == n + 1 and s["error"] == "", s["error"])
 act("tool-line"); n = ctl("state")["layers"]; s = drag([(cx - 60, cy), (cx + 60, cy + 20)]); check("line: a drag adds a shape layer", s["layers"] == n + 1, s["layers"])
 act("tool-pen"); n = ctl("state")["layers"]
 for p in [(cx - 50, cy - 40), (cx + 50, cy - 40), (cx + 50, cy + 40), (cx - 49, cy - 39)]:
