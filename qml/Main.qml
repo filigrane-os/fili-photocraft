@@ -723,8 +723,11 @@ ApplicationWindow {
         rawValues = v;
         rawPreview();
     }
-    function openRaw() { rawValues = {}; rawPanel = "Basic"; rawDialog.open(); }
-    function rawPreview() { canvas.preview("filter.cameraRaw", JSON.stringify(rawValues)); }
+    // Set when the dialog edits the Camera Raw smart filter of a smart object ({ layer, index }) instead of making a new one
+    property var rawTarget: null
+    function openRaw() { rawTarget = null; rawValues = {}; rawPanel = "Basic"; rawDialog.open(); }
+    function openRawFilter(layer, index) { rawTarget = { layer: layer.id, index: index }; rawValues = Object.assign({}, layer.smartFilters[index].params || {}); delete rawValues["__atnDescriptor"]; rawPanel = "Basic"; rawDialog.open(); }
+    function rawPreview() { if (!rawTarget) canvas.preview("filter.cameraRaw", JSON.stringify(rawValues)); }
     // Warp: a preset shape and its bend (`edit.transform.warp`; on a type layer it sets the Warp Text)
     readonly property var warpStyles: ["arc", "arcLower", "arcUpper", "arch", "bulge", "shellLower", "shellUpper", "flag", "wave", "fish", "rise", "fisheye", "inflate", "squeeze", "twist", "cylinder"].map(n => ({ label: Fili.tr(n.charAt(0).toUpperCase() + n.slice(1).replace(/([A-Z])/g, " $1")), value: n }))
     function openWarp() {
@@ -803,6 +806,7 @@ ApplicationWindow {
     function filterName(f) { const w = String(f.command).split(".").pop(); return w.charAt(0).toUpperCase() + w.slice(1).replace(/([A-Z])/g, " $1"); }
     function editSmartFilter(layer, index) {
         const f = layer.smartFilters[index], params = f.params || {};
+        if (f.command === "filter.cameraRaw") { openRawFilter(layer, index); return; }
         const fields = Object.keys(params).filter(k => typeof params[k] === "number").map(k => ({ key: k, label: k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()), value: params[k] }));
         if (fields.length === 0) return;
         paramSpec = { cmd: "layer.smartFilter.setParams", title: "Smart Filter: " + filterName(f), fields: fields, extra: { layer: layer.id, index: index }, wrap: "params" };
@@ -933,7 +937,11 @@ ApplicationWindow {
         title: Fili.tr("Camera Raw Filter")
         confirmLabel: Fili.tr("OK")
         cardWidth: 420
-        onAccepted: { canvas.endPreview(); if (Object.keys(win.rawValues).length > 0) win.runCommand("filter.cameraRaw", win.rawValues); }
+        onAccepted: {
+            canvas.endPreview();
+            if (win.rawTarget) win.runCommand("layer.smartFilter.setParams", { layer: win.rawTarget.layer, index: win.rawTarget.index, params: win.rawValues, replace: true });
+            else if (Object.keys(win.rawValues).length > 0) win.runCommand("filter.cameraRaw", win.rawValues);
+        }
         onRejected: canvas.endPreview()
         Column {
             width: parent ? parent.width : 380
