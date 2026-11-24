@@ -65,7 +65,9 @@ Code:
    (commit on `layer-row`).
 7. **Adjustment layers**: done (Selective Color, Channel Mixer, Gradient Map, Color Lookup have their controls in Properties and in the
    Adjustments tab/menu; Adjustment visible and Clip to layer below for every adjustment; `ctl action adjustment-set`).
-8. **Smart objects and filters** (`layer.smartObjects.*`, `layer.smartFilter.*`) and Camera RAW-style develop: none of it has an entry.
+8. **Smart objects and filters**: menu entries done (Layer > Smart Objects: convert, to layers, rasterize, edit/replace/export contents, reset
+   transform, via copy, update, embed linked; Layer > Smart Filter: disable/clear). Still open: a row per smart filter in the list with its eye
+   and parameters (`layer.smartFilter.setParams|setVisible|move`), warps, stack modes, Camera RAW-style develop.
 9. **Selection**: marching ants (the outline is a plain accent rectangle of the bounding box; the engine gives the mask surface),
    Select and Mask workspace, quick mask painting, save/load selection.
 10. **Open/save**: Save (overwrite the opened file, with a confirmation), several documents (tabs, `file.openAs`), recent files,

@@ -284,6 +284,16 @@
       "keys": "Ctrl+T"
     },
     {
+      "name": "layer-smart-replace",
+      "label": "Replace Contents…",
+      "args": "[PATH]"
+    },
+    {
+      "name": "layer-smart-export",
+      "label": "Export Contents…",
+      "args": "[PATH]"
+    },
+    {
       "name": "edit-cut",
       "label": "Cut",
       "keys": "Ctrl+X"
@@ -399,6 +409,46 @@
     {
       "name": "layer-delete",
       "label": "Delete Layer"
+    },
+    {
+      "name": "layer-smart-convert",
+      "label": "Convert to Smart Object"
+    },
+    {
+      "name": "layer-smart-to-layers",
+      "label": "Convert to Layers"
+    },
+    {
+      "name": "layer-smart-rasterize",
+      "label": "Rasterize Smart Object"
+    },
+    {
+      "name": "layer-smart-edit",
+      "label": "Edit Contents"
+    },
+    {
+      "name": "layer-smart-reset",
+      "label": "Reset Transform"
+    },
+    {
+      "name": "layer-smart-copy",
+      "label": "New Smart Object via Copy"
+    },
+    {
+      "name": "layer-smart-update",
+      "label": "Update Modified Content"
+    },
+    {
+      "name": "layer-smart-embed-linked",
+      "label": "Embed All Linked"
+    },
+    {
+      "name": "layer-smart-filters-toggle",
+      "label": "Disable Smart Filters"
+    },
+    {
+      "name": "layer-smart-filters-clear",
+      "label": "Clear Smart Filters"
     },
     {
       "name": "layer-group",

@@ -633,6 +633,17 @@ ApplicationWindow {
     function setLayer(id, props) { canvas.run("layer.setProps", JSON.stringify(Object.assign({ layer: id }, props))); }
     function zoomStep(factor) { canvas.zoomAt(factor, canvas.width / 2, canvas.height / 2); }
 
+    FileDialog {
+        id: replaceContentsDialog
+        title: Fili.tr("Replace Contents")
+        onAccepted: win.runCommand("layer.smartObjects.replaceContents", { path: decodeURIComponent(selectedFile.toString().replace("file://", "")) })
+    }
+    FileDialog {
+        id: exportContentsDialog
+        title: Fili.tr("Export Contents")
+        fileMode: FileDialog.SaveFile
+        onAccepted: win.runCommand("layer.smartObjects.exportContents", { path: decodeURIComponent(selectedFile.toString().replace("file://", "")) })
+    }
     // BEGIN generated dialogs items
     FolderDialog {
         id: exportLayersDialog
@@ -747,6 +758,8 @@ ApplicationWindow {
         "save-copy": { on: () => canvas.loaded, run: () => saveDialog.open() },
         "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },
         "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },
+        "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },
+        "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },
         "edit-cut": { on: () => canvas.loaded, run: () => win.runCommand("edit.cut", {}) },
         "edit-copy": { on: () => canvas.loaded, run: () => win.runCommand("edit.copy", {}) },
         "edit-copy-merged": { on: () => canvas.loaded, run: () => win.runCommand("edit.copyMerged", {}) },
@@ -775,6 +788,16 @@ ApplicationWindow {
         "layer-new": { on: () => canvas.loaded, run: () => win.runCommand("layer.new.layer", {}) },
         "layer-duplicate": { on: () => canvas.loaded, run: () => win.runCommand("layer.duplicate", {}) },
         "layer-delete": { on: () => canvas.loaded, run: () => win.runCommand("layer.delete", {}) },
+        "layer-smart-convert": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.convertToSmartObject", {}) },
+        "layer-smart-to-layers": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.convertToLayers", {}) },
+        "layer-smart-rasterize": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.rasterize", {}) },
+        "layer-smart-edit": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.editContents", {}) },
+        "layer-smart-reset": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.resetTransform", {}) },
+        "layer-smart-copy": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.newSmartObjectViaCopy", {}) },
+        "layer-smart-update": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.updateModifiedContent", {}) },
+        "layer-smart-embed-linked": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.embedAllLinked", {}) },
+        "layer-smart-filters-toggle": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartFilter.disableSmartFilters", {}) },
+        "layer-smart-filters-clear": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartFilter.clearSmartFilters", {}) },
         "layer-group": { on: () => canvas.loaded, run: () => win.runCommand("layer.groupLayers", {}) },
         "layer-merge-down": { on: () => canvas.loaded, run: () => win.runCommand("layer.mergeDown", {}) },
         "layer-merge-visible": { on: () => canvas.loaded, run: () => win.runCommand("layer.mergeVisible", {}) },

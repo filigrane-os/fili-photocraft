@@ -20,6 +20,11 @@ simple=[
  ("image-mode-rgb","RGB Color","image.mode.rgb","{}",None),("image-mode-grayscale","Grayscale","image.mode.grayscale","{}",None),("image-mode-cmyk","CMYK Color","image.mode.cmyk","{}",None),("image-mode-lab","Lab Color","image.mode.lab","{}",None),
  ("image-bits-eight","8 Bits/Channel","image.mode.bits8","{}",None),("image-bits-sixteen","16 Bits/Channel","image.mode.bits16","{}",None),
  ("layer-new","New Layer","layer.new.layer","{}",None),("layer-duplicate","Duplicate Layer","layer.duplicate","{}",None),("layer-delete","Delete Layer","layer.delete","{}",None),
+ ("layer-smart-convert","Convert to Smart Object","layer.smartObjects.convertToSmartObject","{}",None),("layer-smart-to-layers","Convert to Layers","layer.smartObjects.convertToLayers","{}",None),
+ ("layer-smart-rasterize","Rasterize Smart Object","layer.smartObjects.rasterize","{}",None),("layer-smart-edit","Edit Contents","layer.smartObjects.editContents","{}",None),
+ ("layer-smart-reset","Reset Transform","layer.smartObjects.resetTransform","{}",None),("layer-smart-copy","New Smart Object via Copy","layer.smartObjects.newSmartObjectViaCopy","{}",None),
+ ("layer-smart-update","Update Modified Content","layer.smartObjects.updateModifiedContent","{}",None),("layer-smart-embed-linked","Embed All Linked","layer.smartObjects.embedAllLinked","{}",None),
+ ("layer-smart-filters-toggle","Disable Smart Filters","layer.smartFilter.disableSmartFilters","{}",None),("layer-smart-filters-clear","Clear Smart Filters","layer.smartFilter.clearSmartFilters","{}",None),
  ("layer-group","Group Layers","layer.groupLayers","{}",None),("layer-merge-down","Merge Down","layer.mergeDown","{}",None),("layer-merge-visible","Merge Visible","layer.mergeVisible","{}",None),
  ("layer-flatten","Flatten Image","layer.flattenImage","{}",None),("layer-bring-forward","Bring Forward","layer.arrange.bringForward","{}",None),("layer-send-backward","Send Backward","layer.arrange.sendBackward","{}",None),
  ("layer-bring-to-front","Bring to Front","layer.arrange.bringToFront","{}",None),("layer-send-to-back","Send to Back","layer.arrange.sendToBack","{}",None),("layer-rasterize","Rasterize Layer","layer.rasterize.layer","{}",None),
@@ -81,6 +86,8 @@ acts="        // BEGIN generated commands (scripts of the menus: File, Edit, Ima
 acts+='        "save-copy": { on: () => canvas.loaded, run: () => saveDialog.open() },\n'
 acts+='        "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },\n'
 acts+='        "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },\n'
+acts+='        "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },\n'
+acts+='        "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },\n'
 for a,l,cmd,p,k in simple:
     acts+='        "%s": { on: () => canvas.loaded, run: () => win.runCommand("%s", %s) },\n'%(a,cmd,p)
 for a,l,cmd,t,fl,ex,k in dialogs:
@@ -176,15 +183,17 @@ open(root+'qml/Main.qml','w').write(q)
 # ---------- ctl + menu
 cp=root+'shell/ctl/fili-photocraft.json'
 c=json.load(open(cp))
-gen=set(["save-copy","export-layers","edit-free-transform"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
+gen=set(["save-copy","export-layers","edit-free-transform","layer-smart-replace","layer-smart-export"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
 c['actions']=[a for a in c['actions'] if a['name'] not in gen]
-new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"}]
+new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"},{"name":"layer-smart-replace","label":"Replace Contents","args":"[PATH]"},{"name":"layer-smart-export","label":"Export Contents","args":"[PATH]"}]
 lab={}
 for a,l,cmd,p,k in simple: new.append({k2:v for k2,v in {"name":a,"label":l,"keys":k}.items() if v}); lab[a]=(l,k)
 for a,l,cmd,t,fl,ex,k in dialogs: new.append({k2:v for k2,v in {"name":a,"label":l.rstrip("…"),"keys":k}.items() if v}); lab[a]=(l,k)
 lab["save-copy"]=("Save a Copy…",savekey)
 lab["export-layers"]=("Export Layers to Files…",None)
 lab["edit-free-transform"]=("Free Transform","Ctrl+T")
+lab["layer-smart-replace"]=("Replace Contents…",None)
+lab["layer-smart-export"]=("Export Contents…",None)
 i=[a['name'] for a in c['actions']].index('redo')+1
 c['actions'][i:i]=new
 json.dump(c,open(cp,'w'),indent=2,ensure_ascii=False); open(cp,'a').write("\n")
@@ -212,6 +221,8 @@ lay=[e for e in menus['Layer']['children'] if e.get('exec') and e['exec'].rsplit
 lay_new=[mk(a) for a in ["layer-new","layer-duplicate","layer-delete","layer-group"]]+[SEP,
   sub("Layer Style",["layer-style-drop-shadow","layer-style-inner-shadow","layer-style-outer-glow","layer-style-inner-glow","layer-style-bevel-emboss",None,"layer-style-color-overlay","layer-style-gradient-overlay","layer-style-stroke",None,"layer-style-copy","layer-style-paste","layer-style-clear"]),
   sub("Layer Mask",["layer-mask-reveal-all","layer-mask-hide-all","layer-mask-reveal-selection","layer-mask-hide-selection",None,"layer-mask-apply","layer-mask-delete"]),
+  sub("Smart Objects",["layer-smart-convert","layer-smart-to-layers","layer-smart-rasterize",None,"layer-smart-edit","layer-smart-replace","layer-smart-reset","layer-smart-copy",None,"layer-smart-update","layer-smart-embed-linked","layer-smart-export"]),
+  sub("Smart Filter",["layer-smart-filters-toggle","layer-smart-filters-clear"]),
   mk("layer-clipping-create"),mk("layer-clipping-release"),mk("layer-link"),SEP,
   sub("Arrange",["layer-bring-to-front","layer-bring-forward","layer-send-backward","layer-send-to-back"]),SEP]+lay+[SEP]+[mk(a) for a in ["layer-rasterize","layer-merge-down","layer-merge-visible","layer-flatten"]]
 menus['Layer']['children']=[e for e in lay_new if not (e.get("sep") and False)]

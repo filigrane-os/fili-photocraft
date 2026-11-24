@@ -360,6 +360,70 @@
           ]
         },
         {
+          "label": "Smart Objects",
+          "children": [
+            {
+              "label": "Convert to Smart Object",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-convert"
+            },
+            {
+              "label": "Convert to Layers",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-to-layers"
+            },
+            {
+              "label": "Rasterize Smart Object",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-rasterize"
+            },
+            {
+              "sep": true
+            },
+            {
+              "label": "Edit Contents",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-edit"
+            },
+            {
+              "label": "Replace Contents…",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-replace"
+            },
+            {
+              "label": "Reset Transform",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-reset"
+            },
+            {
+              "label": "New Smart Object via Copy",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-copy"
+            },
+            {
+              "sep": true
+            },
+            {
+              "label": "Update Modified Content",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-update"
+            },
+            {
+              "label": "Embed All Linked",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-embed-linked"
+            },
+            {
+              "label": "Export Contents…",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-export"
+            }
+          ]
+        },
+        {
+          "label": "Smart Filter",
+          "children": [
+            {
+              "label": "Disable Smart Filters",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-filters-toggle"
+            },
+            {
+              "label": "Clear Smart Filters",
+              "exec": "fili-photocraft ctl --pid %pid action layer-smart-filters-clear"
+            }
+          ]
+        },
+        {
           "label": "Create Clipping Mask",
           "exec": "fili-photocraft ctl --pid %pid action layer-clipping-create"
         },
