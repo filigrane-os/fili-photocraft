@@ -680,18 +680,50 @@ ApplicationWindow {
         { key: "contrast", label: "Contrast (%)", min: 0, max: 100 }, { key: "shiftEdge", label: "Shift edge (%)", min: -100, max: 100 }]
     function openSelectMask() { smValues = { radius: 0, smooth: 0, feather: 0, contrast: 0, shiftEdge: 0 }; smToMask = false; selectMaskDialog.open(); }
     function smPreview() { canvas.previewSelection("select.refineEdge", JSON.stringify(smValues)); }
-    // Camera Raw filter: develop sliders in groups, previewed live; OK applies `filter.cameraRaw`
+    // Camera Raw filter: develop sliders in panels, previewed live; OK applies `filter.cameraRaw`
     property var rawValues: ({})
-    readonly property var rawSliders: [
-        { group: "Basic", key: "temperature", label: "Temperature", min: -100, max: 100 }, { key: "tint", label: "Tint", min: -100, max: 100 }, { key: "exposure", label: "Exposure", min: -5, max: 5, scale: 100 },
-        { key: "contrast", label: "Contrast", min: -100, max: 100 }, { key: "highlights", label: "Highlights", min: -100, max: 100 }, { key: "shadows", label: "Shadows", min: -100, max: 100 },
-        { key: "whites", label: "Whites", min: -100, max: 100 }, { key: "blacks", label: "Blacks", min: -100, max: 100 }, { key: "texture", label: "Texture", min: -100, max: 100 },
-        { key: "clarity", label: "Clarity", min: -100, max: 100 }, { key: "dehaze", label: "Dehaze", min: -100, max: 100 }, { key: "vibrance", label: "Vibrance", min: -100, max: 100 }, { key: "saturation", label: "Saturation", min: -100, max: 100 },
-        { group: "Detail", key: "sharpenAmount", label: "Sharpening", min: 0, max: 150 }, { key: "sharpenMasking", label: "Masking", min: 0, max: 100 },
-        { key: "noiseLuminance", label: "Noise reduction", min: 0, max: 100 }, { key: "noiseColor", label: "Color noise", min: 0, max: 100 },
-        { group: "Effects", key: "grainAmount", label: "Grain", min: 0, max: 100 }, { key: "vignetteAmount", label: "Vignette", min: -100, max: 100 }
-    ]
-    function openRaw() { rawValues = {}; rawDialog.open(); }
+    property string rawPanel: "Basic"
+    property string rawHsl: "hslHue"
+    readonly property var rawPanels: ["Basic", "Curve", "HSL", "Color Grading", "Detail", "Effects", "Calibration"].map(n => ({ label: Fili.tr(n), value: n }))
+    readonly property var rawColors: ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"]
+    function rawItem(key, label, min, max, extra) { return Object.assign({ key: key, label: label, min: min, max: max }, extra || {}); }
+    readonly property var rawItemsList: {
+        const I = rawItem;
+        if (rawPanel === "Basic") return [I("temperature", "Temperature", -100, 100), I("tint", "Tint", -100, 100), I("exposure", "Exposure", -5, 5, { scale: 100 }), I("contrast", "Contrast", -100, 100),
+            I("highlights", "Highlights", -100, 100), I("shadows", "Shadows", -100, 100), I("whites", "Whites", -100, 100), I("blacks", "Blacks", -100, 100), I("texture", "Texture", -100, 100),
+            I("clarity", "Clarity", -100, 100), I("dehaze", "Dehaze", -100, 100), I("vibrance", "Vibrance", -100, 100), I("saturation", "Saturation", -100, 100)];
+        if (rawPanel === "Curve") return [I("curveHighlights", "Highlights", -100, 100), I("curveLights", "Lights", -100, 100), I("curveDarks", "Darks", -100, 100), I("curveShadows", "Shadows", -100, 100)];
+        if (rawPanel === "HSL") return rawColors.map((c, i) => I(rawHsl, c, rawHsl === "hslHue" ? -100 : -100, 100, { index: i, len: 8 }));
+        if (rawPanel === "Color Grading") {
+            const out = [];
+            [["gradeShadows", "Shadows"], ["gradeMidtones", "Midtones"], ["gradeHighlights", "Highlights"], ["gradeGlobal", "Global"]].forEach(g => {
+                out.push(I(g[0], g[1] + " · " + "Hue", 0, 360, { sub: "hue" }), I(g[0], g[1] + " · " + "Saturation", 0, 100, { sub: "sat" }), I(g[0], g[1] + " · " + "Luminance", -100, 100, { sub: "lum" }));
+            });
+            out.push(I("gradeBlending", "Blending", 0, 100, { def: 50 }), I("gradeBalance", "Balance", -100, 100));
+            return out;
+        }
+        if (rawPanel === "Detail") return [I("sharpenAmount", "Sharpening", 0, 150), I("sharpenRadius", "Radius", 0.5, 3, { scale: 10, def: 1 }), I("sharpenDetail", "Detail", 0, 100, { def: 25 }), I("sharpenMasking", "Masking", 0, 100),
+            I("noiseLuminance", "Noise reduction", 0, 100), I("noiseLuminanceDetail", "Noise detail", 0, 100, { def: 50 }), I("noiseColor", "Color noise", 0, 100), I("noiseColorDetail", "Color noise detail", 0, 100, { def: 50 })];
+        if (rawPanel === "Effects") return [I("grainAmount", "Grain", 0, 100), I("grainSize", "Grain size", 0, 100, { def: 25 }), I("grainRoughness", "Grain roughness", 0, 100, { def: 50 }),
+            I("vignetteAmount", "Vignette", -100, 100), I("vignetteMidpoint", "Midpoint", 0, 100, { def: 50 }), I("vignetteRoundness", "Roundness", -100, 100), I("vignetteFeather", "Feather", 0, 100, { def: 50 }), I("vignetteHighlights", "Highlights", 0, 100)];
+        return [I("shadowTint", "Shadows tint", -100, 100)].concat(["Red", "Green", "Blue"].map((c, i) => I("calibrationHue", c + " primary hue", -100, 100, { index: i, len: 3 })), ["Red", "Green", "Blue"].map((c, i) => I("calibrationSat", c + " primary saturation", -100, 100, { index: i, len: 3 })));
+    }
+    // The value of a slider in the settings so far, and the settings with it changed
+    function rawGet(it) {
+        const v = rawValues[it.key], d = it.def ?? 0;
+        if (it.index !== undefined) return v ? v[it.index] : d;
+        if (it.sub) return v && v[it.sub] !== undefined ? v[it.sub] : d;
+        return v !== undefined ? v : d;
+    }
+    function rawPut(it, n) {
+        const v = Object.assign({}, rawValues), val = n / (it.scale ?? 1);
+        if (it.index !== undefined) { const a = rawValues[it.key] ? rawValues[it.key].slice() : new Array(it.len).fill(0); a[it.index] = val; v[it.key] = a; }
+        else if (it.sub) { const o = Object.assign({ hue: 0, sat: 0, lum: 0 }, rawValues[it.key] || {}); o[it.sub] = val; v[it.key] = o; }
+        else v[it.key] = val;
+        rawValues = v;
+        rawPreview();
+    }
+    function openRaw() { rawValues = {}; rawPanel = "Basic"; rawDialog.open(); }
     function rawPreview() { canvas.preview("filter.cameraRaw", JSON.stringify(rawValues)); }
     // Warp: a preset shape and its bend (`edit.transform.warp`; on a type layer it sets the Warp Text)
     readonly property var warpStyles: ["arc", "arcLower", "arcUpper", "arch", "bulge", "shellLower", "shellUpper", "flag", "wave", "fish", "rise", "fisheye", "inflate", "squeeze", "twist", "cylinder"].map(n => ({ label: Fili.tr(n.charAt(0).toUpperCase() + n.slice(1).replace(/([A-Z])/g, " $1")), value: n }))
@@ -900,32 +932,54 @@ ApplicationWindow {
         id: rawDialog
         title: Fili.tr("Camera Raw Filter")
         confirmLabel: Fili.tr("OK")
-        cardWidth: 400
+        cardWidth: 420
         onAccepted: { canvas.endPreview(); if (Object.keys(win.rawValues).length > 0) win.runCommand("filter.cameraRaw", win.rawValues); }
         onRejected: canvas.endPreview()
-        Flickable {
-            width: parent ? parent.width : 360
-            height: 380
-            clip: true
-            contentHeight: rawColumn.height
-            KineticScroll {}
-            Column {
-                id: rawColumn
-                width: parent.width - 12
+        Column {
+            width: parent ? parent.width : 380
+            spacing: FiliTheme.space2
+            Row {
                 spacing: FiliTheme.space2
-                Repeater {
-                    model: win.rawSliders
-                    Column {
-                        required property var modelData
-                        width: parent.width
-                        spacing: FiliTheme.space2
-                        Text { visible: modelData.group !== undefined; text: Fili.tr(modelData.group ?? ""); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }
+                FiliSelect { width: 170; model: win.rawPanels; current: win.rawPanel; onPicked: v => win.rawPanel = v }
+                FiliSelect {
+                    width: 150
+                    visible: win.rawPanel === "HSL"
+                    model: [{ label: Fili.tr("Hue"), value: "hslHue" }, { label: Fili.tr("Saturation"), value: "hslSat" }, { label: Fili.tr("Luminance"), value: "hslLum" }]
+                    current: win.rawHsl
+                    onPicked: v => win.rawHsl = v
+                }
+                FiliButton { label: Fili.tr("Reset"); onClicked: { win.rawValues = {}; win.rawPreview(); } }
+            }
+            FiliCurveEditor {
+                id: rawCurve
+                visible: win.rawPanel === "Curve"
+                width: Math.min(parent.width, 240)
+                height: visible ? width : 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                points: win.rawValues.pointCurve ?? [[0, 0], [255, 255]]
+                samples: { try { return JSON.parse(canvas.curveSamples(JSON.stringify(points))); } catch (e) { return []; } }
+                onPointsMoved: p => { const v = Object.assign({}, win.rawValues); v.pointCurve = p; win.rawValues = v; win.rawPreview(); }
+                onPointsCommitted: p => { const v = Object.assign({}, win.rawValues); v.pointCurve = p; win.rawValues = v; win.rawPreview(); }
+            }
+            Flickable {
+                width: parent.width
+                height: Math.min(300, rawColumn.height)
+                clip: true
+                contentHeight: rawColumn.height
+                KineticScroll {}
+                Column {
+                    id: rawColumn
+                    width: parent.width - 12
+                    spacing: FiliTheme.space2
+                    Repeater {
+                        model: win.rawItemsList
                         PropSlider {
+                            required property var modelData
                             label: Fili.tr(modelData.label)
                             from: modelData.min * (modelData.scale ?? 1)
                             to: modelData.max * (modelData.scale ?? 1)
-                            current: (win.rawValues[modelData.key] ?? 0) * (modelData.scale ?? 1)
-                            onCommitted: n => { const v = Object.assign({}, win.rawValues); v[modelData.key] = n / (modelData.scale ?? 1); win.rawValues = v; win.rawPreview(); }
+                            current: win.rawGet(modelData) * (modelData.scale ?? 1)
+                            onCommitted: n => win.rawPut(modelData, n)
                         }
                     }
                 }
@@ -1377,6 +1431,7 @@ ApplicationWindow {
         "layer-duplicate-new": { on: () => activeLayer !== null, run: () => win.runCommand("layer.duplicate", { layer: activeLayer.id, document: "new" }) },
         "filter-camera-raw": { on: () => canvas.loaded, run: () => win.openRaw() },
         "raw-set": { on: () => rawDialog.visible, run: (j) => { win.rawValues = Object.assign({}, win.rawValues, JSON.parse(j)); win.rawPreview(); } },
+        "raw-panel": { on: () => rawDialog.visible, run: (n) => { win.rawPanel = n.replace("_", " "); } },
         "raw-accept": { on: () => rawDialog.visible, run: () => rawDialog.accept() },
         "edit-puppet-warp": { on: () => canvas.loaded && activeLayer !== null && activeLayer.bounds !== undefined, run: () => win.startPuppet() },
         "edit-perspective-warp": { on: () => canvas.loaded && activeLayer !== null && activeLayer.bounds !== undefined, run: () => win.startTransform(false, true) },
@@ -1402,7 +1457,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, puppet: puppet ? puppet.pins.map(p => JSON.parse(canvas.toItem(p.dst[0], p.dst[1]))) : null, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, rawItems: rawDialog.visible ? rawItemsList.length : 0, puppet: puppet ? puppet.pins.map(p => JSON.parse(canvas.toItem(p.dst[0], p.dst[1]))) : null, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {

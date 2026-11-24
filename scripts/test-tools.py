@@ -135,6 +135,9 @@ act("select-mask-accept"); time.sleep(0.6); s = ctl("state"); check("select and 
 act("deselect")
 act("layer-new"); act("tool-brush"); drag(line()); act("filter-camera-raw"); act("raw-set", json.dumps({"exposure": 0.5, "contrast": 20, "vignetteAmount": -30})); time.sleep(1.0); s = ctl("state")
 check("camera raw: the sliders preview without error", s["error"] == "", s["error"])
+for panel, n in [("Curve", 4), ("HSL", 8), ("Color_Grading", 14), ("Detail", 8), ("Effects", 8), ("Calibration", 7), ("Basic", 13)]:
+    act("raw-panel", panel); time.sleep(0.2); s = ctl("state"); check(f"camera raw: the {panel} panel lists its sliders", s["rawItems"] == n, (panel, s["rawItems"]))
+act("raw-set", json.dumps({"pointCurve": [[0, 0], [128, 150], [255, 255]], "hslHue": [10, 0, 0, 0, 0, 0, 0, 0], "gradeShadows": {"hue": 210, "sat": 30, "lum": 0}, "calibrationSat": [10, 0, 0]})); time.sleep(0.8)
 act("raw-accept"); time.sleep(1.0); s = ctl("state"); check("camera raw: OK applies the filter", s["error"] == "" and "raw" in s["lastStep"].lower(), (s["lastStep"], s["error"]))
 act("layer-new"); act("tool-brush"); drag(line()); act("edit-warp"); act("effect-set", json.dumps({"bend": 30})); time.sleep(0.8); s = ctl("state")
 check("warp: the dialog applies a preset warp", s["error"] == "" and "warp" in s["lastStep"].lower(), (s["lastStep"], s["error"]))

@@ -1046,6 +1046,10 @@
       "args": "JSON"
     },
     {
+      "name": "raw-panel",
+      "args": "NAME"
+    },
+    {
       "name": "raw-accept"
     },
     {
