@@ -68,6 +68,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "recentFiles"]
         fn recent_files(self: &Fili) -> QString;
+        // File > Batch: runs `photocraft-cli batch` in the background (an action list over a folder of images), then notifies; false when it cannot start
+        #[qinvokable]
+        #[cxx_name = "runBatch"]
+        fn run_batch(self: &Fili, actions: &QString, input: &QString, output: &QString, format: &QString, quality: i32) -> bool;
         // Opens ~/.config/filigrane/fili-photocraft.toml (a commented one is written the first time)
         #[qinvokable]
         #[cxx_name = "openSettings"]
@@ -384,6 +388,28 @@ impl qobject::Fili {
     pub fn recent_files(&self) -> QString {
         let list: Vec<String> = read_recent().into_iter().filter(|p| std::path::Path::new(p).is_file()).collect();
         QString::from(&serde_json::to_string(&list).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn run_batch(&self, actions: &QString, input: &QString, output: &QString, format: &QString, quality: i32) -> bool {
+        let (actions, input, output, format) = (actions.to_string(), input.to_string(), output.to_string(), format.to_string());
+        if actions.is_empty() || input.is_empty() || output.is_empty() {
+            return false;
+        }
+        let mut cmd = std::process::Command::new("photocraft-cli");
+        cmd.args(["batch", "--actions", &actions, "--in", &input, "--out", &output]);
+        if !format.is_empty() {
+            cmd.args(["--format", &format]);
+        }
+        if quality > 0 {
+            cmd.args(["--quality", &quality.to_string()]);
+        }
+        let Some(mut child) = spawn_quiet(&mut cmd) else { return false };
+        std::thread::spawn(move || {
+            let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+            let (title, body) = if ok { ("PhotoCraft", format!("Batch finished: {output}")) } else { ("PhotoCraft", "Batch failed (see photocraft-cli batch)".to_string()) };
+            let _ = std::process::Command::new("notify-send").args([title, &body]).status();
+        });
+        true
     }
 
     pub fn open_settings(&self) {

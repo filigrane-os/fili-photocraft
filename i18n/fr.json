@@ -306,5 +306,12 @@
  "Preset name": "Nom du préréglage",
  "Save as preset": "Enregistrer comme préréglage",
  "Export As…": "Exporter sous…",
- "Quick Export…": "Export rapide…"
+ "Quick Export…": "Export rapide…",
+ "Batch": "Traitement par lot",
+ "Batch…": "Traitement par lot…",
+ "Run": "Lancer",
+ "Actions": "Actions",
+ "Input folder": "Dossier source",
+ "Output folder": "Dossier de sortie",
+ "Choose…": "Choisir…"
 }

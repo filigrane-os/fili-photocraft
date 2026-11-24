@@ -975,6 +975,14 @@
       "args": "JSON"
     },
     {
+      "name": "file-batch",
+      "label": "Batch…"
+    },
+    {
+      "name": "batch-run",
+      "args": "JSON"
+    },
+    {
       "name": "file-quick-export",
       "label": "Quick Export…"
     },

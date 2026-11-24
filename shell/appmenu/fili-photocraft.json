@@ -57,6 +57,10 @@
           "sep": true
         },
         {
+          "label": "Batch…",
+          "exec": "fili-photocraft ctl --pid %pid action file-batch"
+        },
+        {
           "label": "Settings…",
           "exec": "fili-photocraft ctl --pid %pid action settings"
         },

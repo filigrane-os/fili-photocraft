@@ -876,6 +876,50 @@ ApplicationWindow {
         fileMode: FileDialog.SaveFile
         onAccepted: win.exportTo(decodeURIComponent(selectedFile.toString().replace("file://", "")))
     }
+    // File > Batch…: an action list (JSON or .atn) played over a folder of images by `photocraft-cli batch`
+    property string batchActions: ""
+    property string batchIn: ""
+    property string batchOut: ""
+    property string batchFormat: "png"
+    FiliDialog {
+        id: batchDialog
+        title: Fili.tr("Batch")
+        confirmLabel: Fili.tr("Run")
+        confirmEnabled: win.batchActions !== "" && win.batchIn !== "" && win.batchOut !== ""
+        cardWidth: 460
+        onAccepted: { Fili.runBatch(win.batchActions, win.batchIn, win.batchOut, win.batchFormat, 0); }
+        Column {
+            width: parent ? parent.width : 420
+            spacing: FiliTheme.space2
+            Repeater {
+                model: [{ label: Fili.tr("Actions"), prop: "batchActions" }, { label: Fili.tr("Input folder"), prop: "batchIn" }, { label: Fili.tr("Output folder"), prop: "batchOut" }]
+                Row {
+                    required property var modelData
+                    spacing: FiliTheme.space2
+                    Text { width: 110; anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                    FiliTextField { width: 230; text: win[modelData.prop]; onTextChanged: win[modelData.prop] = text }
+                    FiliButton { label: Fili.tr("Choose…"); onClicked: modelData.prop === "batchActions" ? batchActionsDialog.open() : (batchFolderDialog.target = modelData.prop, batchFolderDialog.open()) }
+                }
+            }
+            Row {
+                spacing: FiliTheme.space2
+                Text { width: 110; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Format"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                FiliSelect { width: 170; model: [{ label: "PNG", value: "png" }, { label: "JPEG", value: "jpg" }, { label: "WebP", value: "webp" }, { label: "TIFF", value: "tif" }]; current: win.batchFormat; onPicked: v => win.batchFormat = v }
+            }
+        }
+    }
+    FileDialog {
+        id: batchActionsDialog
+        title: Fili.tr("Actions")
+        nameFilters: ["Actions (*.json *.atn)"]
+        onAccepted: win.batchActions = decodeURIComponent(selectedFile.toString().replace("file://", ""))
+    }
+    FolderDialog {
+        id: batchFolderDialog
+        property string target: "batchIn"
+        title: Fili.tr("Batch")
+        onAccepted: win[target] = decodeURIComponent(selectedFolder.toString().replace("file://", ""))
+    }
     FileDialog {
         id: quickExportDialog
         title: Fili.tr("Quick Export")
@@ -1181,6 +1225,8 @@ ApplicationWindow {
         "file-close-document": { on: () => canvas.loaded, run: () => win.closeDocument() },
         "file-export-as": { on: () => canvas.loaded, run: () => exportDialog.open() },
         "export-preset": { on: () => canvas.loaded, run: (j) => { const o = JSON.parse(j); if (o.name && o.save) { if (o.format) win.exportFormat = o.format; if (o.quality) win.exportQuality = o.quality; if (o.scale) win.exportScale = o.scale; win.saveExportPreset(o.name); } else if (o.name) win.applyExportPreset(o.name); if (o.path) win.exportTo(o.path); } },
+        "file-batch": { on: () => true, run: () => batchDialog.open() },
+        "batch-run": { on: () => true, run: (j) => { const o = JSON.parse(j); Fili.runBatch(o.actions, o.input, o.output, o.format || "", o.quality || 0); } },
         "file-quick-export": { on: () => canvas.loaded, run: () => quickExportDialog.open() },
         "file-save-web": { on: () => canvas.loaded, run: () => saveWebDialog.open() },
         "close": { on: () => true, run: () => Qt.quit() }

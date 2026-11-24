@@ -177,6 +177,13 @@ act("view-rulers"); s = ctl("state"); check("settings: View > Rulers toggles the
 out = tmp / "export.jpg"
 act("export-preset", json.dumps({"name": "Web small", "save": True, "format": "jpg", "quality": 70, "scale": 50, "path": str(out)})); time.sleep(1.2); s = ctl("state")
 check("export: a preset is saved and used", s["error"] == "" and "Web small" in s["exportPresets"] and out.exists(), (s["error"], s["exportPresets"], out.exists()))
+bin_ = tmp / "batch-in"; bin_.mkdir(); png(bin_ / "a.png", 60, 40)
+(tmp / "acts.json").write_text('[["filter.blur.gaussianBlur", {"radius": 2}]]')
+act("batch-run", json.dumps({"actions": str(tmp / "acts.json"), "input": str(bin_), "output": str(tmp / "batch-out"), "format": "png"}))
+for _ in range(40):
+    if (tmp / "batch-out" / "a.png").exists(): break
+    time.sleep(0.5)
+check("batch: photocraft-cli batch writes the images", (tmp / "batch-out" / "a.png").exists())
 act("tool-crop"); w0 = ctl("state")["info"]; s = drag(box); check("crop: a drag changes the size", s["info"] != w0, s["info"])
 act("undo"); act("undo")
 
