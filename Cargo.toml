@@ -1,6 +1,6 @@
 [package]
 name = "fili-photocraft"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 description = "fili-photocraft: the image editor of Filigrane, a Qt Quick window (Fili.UI) on the PhotoCraft engine"
 license = "GPL-3.0-or-later"
