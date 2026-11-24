@@ -400,6 +400,8 @@ ApplicationWindow {
         return JSON.stringify(p);
     }
     // The rectangular selection in document pixels ({x, y, w, h}) and the one being dragged out (item coordinates), for the outline
+    // The edges of the selection (runs in document pixels) for the marching ants
+    readonly property var selectionEdges: { try { return canvas.selectionOutline === "" ? [] : JSON.parse(canvas.selectionOutline); } catch (e) { return []; } }
     readonly property var marquee: { try { const b = JSON.parse(canvas.selection); return { x: b[0], y: b[1], w: b[2], h: b[3] }; } catch (e) { return null; } }
     property var drag: null
     property var lasso: []
@@ -922,7 +924,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -2105,11 +2107,39 @@ ApplicationWindow {
         }
         // The outline of the selection (dashed, over the image) and of the rectangle being dragged
         Rectangle {
-            readonly property var r: { canvas.viewKey; return win.drag ? Qt.rect(Math.min(win.drag.x, win.drag.x + win.drag.width), Math.min(win.drag.y, win.drag.y + win.drag.height), Math.abs(win.drag.width), Math.abs(win.drag.height)) : win.marquee ? win.itemRect(win.marquee) : null; }
+            readonly property var r: { canvas.viewKey; return win.drag ? Qt.rect(Math.min(win.drag.x, win.drag.x + win.drag.width), Math.min(win.drag.y, win.drag.y + win.drag.height), Math.abs(win.drag.width), Math.abs(win.drag.height)) : win.marquee && win.selectionEdges.length === 0 ? win.itemRect(win.marquee) : null; }
             visible: r !== null
             x: r ? r.x : 0; y: r ? r.y : 0; width: r ? r.width : 0; height: r ? r.height : 0
             color: "transparent"
             border { width: 1; color: FiliTheme.accentColor }
+        }
+        // Marching ants: the edges of the selection, black and white dashes that crawl
+        Canvas {
+            id: ants
+            anchors.fill: parent
+            visible: win.selectionEdges.length > 0 && win.drag === null
+            property real phase: 0
+            Connections { target: win; function onSelectionEdgesChanged() { ants.requestPaint(); } }
+            Connections { target: canvas; function onViewKeyChanged() { ants.requestPaint(); } }
+            Timer { interval: 120; repeat: true; running: ants.visible; onTriggered: { ants.phase = (ants.phase + 1) % 8; ants.requestPaint(); } }
+            onVisibleChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d");
+                c.reset();
+                const e = win.selectionEdges;
+                if (e.length === 0) return;
+                const a = JSON.parse(canvas.toItem(0, 0)), b = JSON.parse(canvas.toItem(1, 1)), sx = b[0] - a[0], sy = b[1] - a[1];
+                c.lineWidth = 1;
+                c.beginPath();
+                e.forEach(r => { c.moveTo(a[0] + r[0] * sx + 0.5, a[1] + r[1] * sy + 0.5); c.lineTo(a[0] + r[2] * sx + 0.5, a[1] + r[3] * sy + 0.5); });
+                c.strokeStyle = "#ffffff";
+                c.setLineDash([]);
+                c.stroke();
+                c.setLineDash([4, 4]);
+                c.lineDashOffset = phase;
+                c.strokeStyle = "#000000";
+                c.stroke();
+            }
         }
         // Scroll bars of the view: the thumb is the part of the document shown, it appears once the image is larger than the canvas
         Repeater {

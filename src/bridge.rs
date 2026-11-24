@@ -96,6 +96,8 @@ pub mod qobject {
         // The picture of the Navigator panel (a file URL, new at every change of the document) and its size in the document
         #[qproperty(QString, navigator, READ, NOTIFY = changed)]
         #[qproperty(QString, selection, READ, NOTIFY = changed)]
+        // The edges of the selection as JSON [[x0, y0, x1, y1], …] in document pixels (the marching ants)
+        #[qproperty(QString, selection_outline, cxx_name = "selectionOutline", READ, NOTIFY = changed)]
         // The states of the history as JSON {"names":[…],"applied":n}: the last one is the current state
         #[qproperty(QString, history, READ, NOTIFY = changed)]
         #[qproperty(bool, loaded, READ, NOTIFY = changed)]
@@ -413,6 +415,7 @@ pub struct PhotoCanvasRust {
     error: QString,
     layers: QString,
     selection: QString,
+    selection_outline: QString,
     navigator: QString,
     history: QString,
     loaded: bool,
@@ -497,6 +500,7 @@ impl qobject::PhotoCanvas {
             let (names, applied) = r.doc.history();
             r.history = QString::from(&json!({"names": names, "applied": applied, "snapshots": detail["snapshots"]}).to_string());
             r.selection = QString::from(&bounds.map(|b| format!("{b:?}")).unwrap_or_default());
+            r.selection_outline = QString::from(&if bounds.is_some() { serde_json::to_string(&r.doc.selection_outline()).unwrap_or_default() } else { String::new() });
             r.loaded = !detail.as_object().is_none_or(|o| o.is_empty());
             r.can_undo = detail["canUndo"].as_bool().unwrap_or(false);
             r.can_redo = detail["canRedo"].as_bool().unwrap_or(false);

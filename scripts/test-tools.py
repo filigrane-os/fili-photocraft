@@ -66,6 +66,7 @@ act("tool-remove"); s = drag(line()); check("remove: a stroke is accepted", s["e
 for tool in ("marquee", "ellipse", "object"):
     act("deselect"); act("tool-" + tool); s = drag(box)
     check(f"{tool}: a drag makes a selection", s["selection"] != "", s)
+    if tool == "ellipse": check("marching ants: the selection has an outline", s["ants"] > 4, s["ants"])
 act("deselect"); act("tool-lasso"); s = drag([(cx - 50, cy - 30), (cx + 50, cy - 30), (cx + 50, cy + 30), (cx - 50, cy + 30), (cx - 49, cy - 29)]); check("lasso: a loop makes a selection", s["selection"] != "", s)
 act("deselect"); act("tool-wand"); s = drag([(cx, cy)]); check("magic wand: a click makes a selection", s["selection"] != "", s)
 act("deselect"); act("tool-quick"); s = drag(line()); check("quick selection: a stroke makes a selection", s["selection"] != "", s)

@@ -67,6 +67,65 @@ impl Document {
         (r.width() > 0 && r.height() > 0).then(|| [r.x0, r.y0, r.width() as i32, r.height() as i32])
     }
 
+    /// The edges of the selection as runs `[x0, y0, x1, y1]` in document pixels (horizontal or vertical, the mask thresholded at one half),
+    /// for the marching ants. A big selection is read every few pixels so that the list stays short. Empty when nothing is selected.
+    pub fn selection_outline(&self) -> Vec<[f32; 4]> {
+        let Some(doc) = self.session.as_ref().and_then(|s| s.active()).map(|s| s.doc.clone()) else { return Vec::new() };
+        let Some(mask) = doc.selection.as_ref() else { return Vec::new() };
+        let b = mask.content_bounds();
+        if b.width() == 0 || b.height() == 0 {
+            return Vec::new();
+        }
+        let (w, h) = (b.width() as usize, b.height() as usize);
+        if w * h > 64_000_000 {
+            return Vec::new();
+        }
+        let mut px = vec![[0u8; 4]; w * h];
+        mask.read_rgba8_into(b, &mut px);
+        let step = ((w * h) as f64 / 1_500_000.0).sqrt().ceil().max(1.0) as usize;
+        let (cw, ch) = (w.div_ceil(step), h.div_ceil(step));
+        let inside = |cx: isize, cy: isize| -> bool {
+            if cx < 0 || cy < 0 || cx >= cw as isize || cy >= ch as isize {
+                return false;
+            }
+            px[(cy as usize * step).min(h - 1) * w + (cx as usize * step).min(w - 1)][0] >= 128
+        };
+        let (ox, oy, st) = (b.x0 as f32, b.y0 as f32, step as f32);
+        let mut out: Vec<[f32; 4]> = Vec::new();
+        // Horizontal edges between the rows cy - 1 and cy, merged along x
+        for cy in 0..=ch as isize {
+            let mut start: Option<isize> = None;
+            for cx in 0..=cw as isize {
+                let edge = cx < cw as isize && inside(cx, cy - 1) != inside(cx, cy);
+                match (edge, start) {
+                    (true, None) => start = Some(cx),
+                    (false, Some(s)) => {
+                        out.push([ox + s as f32 * st, oy + cy as f32 * st, ox + cx as f32 * st, oy + cy as f32 * st]);
+                        start = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // Vertical edges between the columns cx - 1 and cx, merged along y
+        for cx in 0..=cw as isize {
+            let mut start: Option<isize> = None;
+            for cy in 0..=ch as isize {
+                let edge = cy < ch as isize && inside(cx - 1, cy) != inside(cx, cy);
+                match (edge, start) {
+                    (true, None) => start = Some(cy),
+                    (false, Some(s)) => {
+                        out.push([ox + cx as f32 * st, oy + s as f32 * st, ox + cx as f32 * st, oy + cy as f32 * st]);
+                        start = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        out.truncate(40_000);
+        out
+    }
+
     /// The document for the render thread: the engine keeps it in an `Arc`, so this copies no pixels
     pub fn snapshot(&self) -> Option<Arc<EngineDocument>> {
         self.session.as_ref().and_then(|s| s.active()).map(|state| state.doc.clone())
