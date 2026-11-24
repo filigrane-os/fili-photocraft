@@ -253,7 +253,7 @@ ApplicationWindow {
                 }
                 if (win.tool === "bucket" && e.button === Qt.LeftButton) {
                     const p = JSON.parse(canvas.toDoc(e.x, e.y));
-                    canvas.run("paint.bucket", JSON.stringify(Object.assign({ x: Math.round(p[0]), y: Math.round(p[1]), tolerance: win.wandTolerance }, win.bucketPattern && win.currentPattern !== "" ? { contents: "pattern", pattern: win.currentPattern } : { color: win.brushColor })));
+                    canvas.run("paint.bucket", JSON.stringify(Object.assign({}, win.targetParams, { x: Math.round(p[0]), y: Math.round(p[1]), tolerance: win.wandTolerance }, win.bucketPattern && win.currentPattern !== "" ? { contents: "pattern", pattern: win.currentPattern } : { color: win.brushColor })));
                 }
                 if (win.tool === "wand" && e.button === Qt.LeftButton) {
                     const p = JSON.parse(canvas.toDoc(e.x, e.y));
@@ -304,7 +304,7 @@ ApplicationWindow {
                     win.lasso = [];
                     if (a[0] !== b[0] || a[1] !== b[1]) {
                         if (win.tool === "line") canvas.run("shape.create", JSON.stringify({ kind: "line", from: a, to: b, weight: win.shapeStrokeWidth, stroke: { color: win.brushColor, width: win.shapeStrokeWidth }, fill: null }));
-                        else canvas.run("paint.gradient", JSON.stringify({ from: a, to: b, stops: win.currentGradient.stops.map(s => [s[0], win.stopColor(s[1])]), transparency: win.currentGradient.transparency }));
+                        else canvas.run("paint.gradient", JSON.stringify(Object.assign({}, win.targetParams, { from: a, to: b, stops: win.currentGradient.stops.map(s => [s[0], win.stopColor(s[1])]), transparency: win.currentGradient.transparency })));
                     }
                 } else if (win.lasso.length > 0) {
                     const pts = win.lasso.map(p => JSON.parse(canvas.toDoc(p.x, p.y)));
@@ -380,10 +380,19 @@ ApplicationWindow {
     property bool shapeStroke: false
     property int shapeStrokeWidth: 4
     property string brushColor: "#000000"
+    // What the painting commands write to: the pixels of the layer in hand, its mask, or an alpha channel (`target` of the engine's commands).
+    // The Layers panel sets it with the layer and mask pictures, the Channels panel with a click on a channel.
+    property var paintTarget: "pixels"
+    function setPaintTarget(t) {
+        paintTarget = t;
+        canvas.run("channel.target", JSON.stringify({ channel: t === "pixels" ? "composite" : t === "mask" ? "mask" : t.channel }));
+    }
+    readonly property var targetParams: paintTarget !== "pixels" && (paintTarget !== "mask" || (activeLayer && activeLayer.hasMask)) ? { target: paintTarget } : ({})
     function strokeParams() {
         if (tool === "quick") return JSON.stringify({ points: stroke, size: brushSize, mode: "add", sampleAllLayers: true });
         const p = { layer: activeLayer ? activeLayer.id : 0, points: stroke, size: brushSize, hardness: brushHardness, opacity: Math.max(1, Math.round(brushOpacity * 100)), flow: Math.max(1, Math.round(brushFlow * 100)) };
         if (tool === "eraser") p.erase = true; else if (usesColor) p.color = brushColor;
+        Object.assign(p, targetParams);
         if (tool === "stamp" && stampSource && stroke.length > 0) {
             if (stampOffset === null) stampOffset = [stampSource[0] - stroke[0][0], stampSource[1] - stroke[0][1]];
             p.offset = stampOffset;
@@ -416,7 +425,7 @@ ApplicationWindow {
         return Qt.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
     }
     // Panels fed by read-only commands of the engine; they follow `canvas.layers`, which changes with every refresh
-    readonly property var channelList: { canvas.layers; try { const c = JSON.parse(canvas.ask("channel.list", "{}")); return c ? [{ name: c.composite, visible: c.compositeVisible, composite: true }].concat(c.colors, c.alpha) : []; } catch (e) { return []; } }
+    readonly property var channelList: { canvas.layers; try { const c = JSON.parse(canvas.ask("channel.list", "{}")); return c ? [{ name: c.composite, visible: c.compositeVisible, composite: true }].concat(c.colors, c.alpha.map((a, i) => Object.assign({ alphaIndex: i }, a))) : []; } catch (e) { return []; } }
     readonly property var pathList: { canvas.layers; try { const p = JSON.parse(canvas.ask("path.list", "{}")); return p ? p.paths.map(x => typeof x === "string" ? { name: x } : x) : []; } catch (e) { return []; } }
     readonly property var historyState: { try { return JSON.parse(canvas.history); } catch (e) { return { names: [], applied: 0 }; } }
     readonly property var swatchGroups: { canvas.layers; try { return JSON.parse(canvas.ask("swatches.list", "{}")).groups; } catch (e) { return []; } }
@@ -843,6 +852,7 @@ ApplicationWindow {
         "type-style": { on: () => activeLayer !== null && activeLayer.kind === "Type", run: (j) => win.setType(JSON.parse(j)) },
         "effect-edit": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.editEffect(activeLayer, Number(i || 0)) },
         "effect-set": { on: () => paramSpec !== null && paramDialog.visible, run: (j) => { const o = JSON.parse(j); paramValues = paramSpec.fields.map((f, i) => String(o[f.key] ?? paramValues[i])); paramDialog.accept(); } },
+        "paint-target": { on: () => canvas.loaded, run: (t) => win.setPaintTarget(t === "mask" || t === "pixels" ? t : { channel: Number(t) }) },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
         "close": { on: () => true, run: () => Qt.quit() }
@@ -860,7 +870,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -1719,11 +1729,14 @@ ApplicationWindow {
                             label: layerEntry.modelData.name
                             subtitle: layerEntry.modelData.blend !== "Normal" && layerEntry.modelData.blend !== undefined ? layerEntry.modelData.kind + " · " + layerEntry.modelData.blend : layerEntry.modelData.kind
                             thumbnail: layerEntry.modelData.thumbnail ?? ""
+                            maskThumbnail: layerEntry.modelData.maskThumbnail ?? ""
+                            maskSelected: layerEntry.modelData.selected && win.paintTarget === "mask"
+                            onMaskClicked: { canvas.run("layer.select", JSON.stringify({ layer: layerEntry.modelData.id })); win.setPaintTarget("mask"); }
                             depth: layerEntry.modelData.depth
                             detail: layerEntry.modelData.opacity < 1 ? Math.round(layerEntry.modelData.opacity * 100) + " %" : ""
                             selected: layerEntry.modelData.selected
                             layerVisible: layerEntry.modelData.visible
-                            onClicked: canvas.run("layer.select", JSON.stringify({ layer: layerEntry.modelData.id }))
+                            onClicked: { canvas.run("layer.select", JSON.stringify({ layer: layerEntry.modelData.id })); win.setPaintTarget("pixels"); }
                             onVisibilityToggled: shown => win.setLayer(layerEntry.modelData.id, { visible: shown })
                         }
                         // Effects under the layer: one row each, a click opens the editor of the effect
@@ -1791,7 +1804,11 @@ ApplicationWindow {
                     width: channelsView.width
                     label: modelData.name
                     layerVisible: modelData.visible !== false
-                    onClicked: canvas.run("channel.target", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name }))
+                    selected: modelData.alphaIndex !== undefined ? JSON.stringify(win.paintTarget) === JSON.stringify({ channel: modelData.alphaIndex }) : modelData.composite === true && win.paintTarget === "pixels"
+                    onClicked: {
+                        if (modelData.alphaIndex !== undefined) win.setPaintTarget({ channel: modelData.alphaIndex });
+                        else { win.paintTarget = "pixels"; canvas.run("channel.target", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name })); }
+                    }
                     onVisibilityToggled: canvas.run("channel.setVisible", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name }))
                 }
                 FiliScrollBar { flick: channelsView; anchors { top: parent.top; bottom: parent.bottom; right: parent.right } }

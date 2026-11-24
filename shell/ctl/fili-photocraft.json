@@ -812,6 +812,10 @@
       "args": "JSON"
     },
     {
+      "name": "paint-target",
+      "args": "TARGET"
+    },
+    {
       "name": "transform-apply"
     },
     {

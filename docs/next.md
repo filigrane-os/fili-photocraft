@@ -58,10 +58,11 @@ Code:
 3. **Move > Show Transform Controls**: done (options bar checkbox and View menu).
 4. **Text**: done (Properties > Character/Paragraph for a Type layer, paragraph text by dragging with the Type tool or the button, Type on
    Path to the first shape layer under it). Properties scrolls now. Seen only through `ctl`, not on a capture.
-5. **Layer styles**: a dialog per effect with all its parameters (today the menu applies the defaults), Effects rows in the layer list
-   (the reference shows "Effects > Drop Shadow" under a layer).
-6. **Masks**: a mask thumbnail next to the layer thumbnail, painting on the mask (`target: "mask"` of the stroke commands), the
-   Channels panel selection (`channel.target`) feeding the stroke target.
+5. **Layer styles**: done (Effects rows under the layer, a click opens an editor of the numbers of the effect; colour only through "use the
+   foreground colour"). Still open: blend mode, contour, gradient/pattern pickers, Satin (no command), per-effect eye.
+6. **Masks**: done (mask picture next to the layer's in the list, a click makes the mask the paint target for strokes, bucket and gradient;
+   a click on an alpha channel in Channels does the same; `ctl action paint-target`). Needs fili-ui `FiliLayerRow.maskThumbnail`
+   (commit on `layer-row`).
 7. **Adjustment layers**: a Properties panel for every kind that only has defaults today (selective color, channel mixer, gradient
    map, color lookup), clip to layer below, adjustment visible.
 8. **Smart objects and filters** (`layer.smartObjects.*`, `layer.smartFilter.*`) and Camera RAW-style develop: none of it has an entry.

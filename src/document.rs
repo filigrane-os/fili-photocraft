@@ -117,6 +117,49 @@ pub fn layer_thumbnails(doc: &EngineDocument, side: u32) -> Vec<(u64, u32, u32, 
     out
 }
 
+/// Bit that marks the picture of a layer mask in the thumbnail tables (the layer id is below it)
+pub const MASK_BIT: u64 = 1 << 40;
+
+/// A small picture of the mask of each layer that has one, keyed `MASK_BIT | id`: grayscale, at most `side` pixels on the longer side
+pub fn mask_thumbnails(doc: &EngineDocument, side: u32) -> Vec<(u64, u32, u32, Vec<u8>)> {
+    fn walk(doc: &EngineDocument, layers: &[photocraft_engine::doc::Layer], side: u32, out: &mut Vec<(u64, u32, u32, Vec<u8>)>) {
+        let bounds = doc.bounds();
+        let (fw, fh) = (bounds.width(), bounds.height());
+        for layer in layers {
+            if let Some(children) = layer.children() {
+                walk(doc, children, side, out);
+            }
+            let Some(mask) = layer.mask.as_ref() else { continue };
+            if fw == 0 || fh == 0 || u64::from(fw) * u64::from(fh) > 64_000_000 {
+                continue;
+            }
+            let mut full = vec![[0u8; 4]; (fw * fh) as usize];
+            mask.surface.read_rgba8_into(bounds, &mut full);
+            let scale = (side as f32 / fw.max(fh) as f32).min(1.0);
+            let (w, h) = (((fw as f32 * scale).round() as u32).max(1), ((fh as f32 * scale).round() as u32).max(1));
+            let mut sum = vec![[0u32; 2]; (w * h) as usize];
+            for y in 0..fh {
+                let cy = (y as u64 * h as u64 / fh as u64) as usize;
+                for x in 0..fw {
+                    let cx = (x as u64 * w as u64 / fw as u64) as usize;
+                    let cell = &mut sum[cy * w as usize + cx];
+                    cell[0] += full[(y * fw + x) as usize][0] as u32;
+                    cell[1] += 1;
+                }
+            }
+            let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+            for cell in sum {
+                let v = (cell[0] / cell[1].max(1)) as u8;
+                pixels.extend([v, v, v, 255]);
+            }
+            out.push((MASK_BIT | layer.id.0 as u64, w, h, pixels));
+        }
+    }
+    let mut out = Vec::new();
+    walk(doc, &doc.layers, side, &mut out);
+    out
+}
+
 /// The locks of each layer (`transparency`, `pixels`, `position`, `all`), by layer id: the engine's layer list does not report them
 pub fn layer_locks(doc: &EngineDocument) -> std::collections::HashMap<u64, Value> {
     fn walk(layers: &[photocraft_engine::doc::Layer], out: &mut std::collections::HashMap<u64, Value>) {

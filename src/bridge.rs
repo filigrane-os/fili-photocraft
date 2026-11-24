@@ -517,6 +517,9 @@ impl qobject::PhotoCanvas {
             if let Some(url) = row["id"].as_u64().and_then(|id| self.thumbs.get(&id)) {
                 row["thumbnail"] = serde_json::Value::String(url.clone());
             }
+            if let Some(url) = row["id"].as_u64().and_then(|id| self.thumbs.get(&(crate::document::MASK_BIT | id))) {
+                row["maskThumbnail"] = serde_json::Value::String(url.clone());
+            }
         }
         self.as_mut().rust_mut().layers = QString::from(&rows.to_string());
     }
@@ -537,7 +540,7 @@ impl qobject::PhotoCanvas {
                 }
             }
             let mut made = std::collections::HashMap::new();
-            for (id, w, h, pixels) in crate::document::layer_thumbnails(&doc, 64) {
+            for (id, w, h, pixels) in crate::document::layer_thumbnails(&doc, 64).into_iter().chain(crate::document::mask_thumbnails(&doc, 64)) {
                 let path = dir.join(format!("{id}-{run}.bmp"));
                 if std::fs::write(&path, crate::document::bmp(w, h, &pixels)).is_ok() {
                     made.insert(id, format!("file://{}", path.display()));
