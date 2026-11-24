@@ -207,7 +207,7 @@ lab["edit-free-transform"]=("Free Transform","Ctrl+T")
 lab["select-quick-mask"]=("Edit in Quick Mask Mode","Q")
 lab["select-transform"]=("Transform Selection",None)
 # Hand-written actions of the File menu (their code is in Main.qml, outside the generated blocks)
-for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
+for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("layer-duplicate-new","Duplicate Layer to New Document",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
     lab[a_]=(l_,k_)
 lab["layer-smart-replace"]=("Replace Contents…",None)
 lab["layer-smart-export"]=("Export Contents…",None)
@@ -235,7 +235,7 @@ image={"label":"Image","children":[sub("Mode",["image-mode-rgb","image-mode-gray
   mk("image-auto-tone"),mk("image-auto-contrast"),mk("image-auto-color")]}
 # Layer: keep adjustments, prepend layer commands
 lay=[e for e in menus['Layer']['children'] if e.get('exec') and e['exec'].rsplit(' ',1)[-1] not in gen]
-lay_new=[mk(a) for a in ["layer-new","layer-duplicate","layer-delete","layer-group"]]+[SEP,
+lay_new=[mk(a) for a in ["layer-new","layer-duplicate","layer-duplicate-new","layer-delete","layer-group"]]+[SEP,
   sub("Layer Style",["layer-style-drop-shadow","layer-style-inner-shadow","layer-style-outer-glow","layer-style-inner-glow","layer-style-bevel-emboss",None,"layer-style-color-overlay","layer-style-gradient-overlay","layer-style-pattern-overlay","layer-style-satin","layer-style-stroke",None,"layer-style-copy","layer-style-paste","layer-style-clear"]),
   sub("Layer Mask",["layer-mask-reveal-all","layer-mask-hide-all","layer-mask-reveal-selection","layer-mask-hide-selection",None,"layer-mask-apply","layer-mask-delete"]),
   sub("Smart Objects",["layer-smart-convert","layer-smart-to-layers","layer-smart-rasterize",None,"layer-smart-edit","layer-smart-replace","layer-smart-reset","layer-smart-copy",None,"layer-smart-update","layer-smart-embed-linked","layer-smart-export"]),

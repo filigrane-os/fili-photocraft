@@ -975,6 +975,14 @@
       "args": "JSON"
     },
     {
+      "name": "layer-to-document",
+      "args": "INDEX"
+    },
+    {
+      "name": "layer-duplicate-new",
+      "label": "Duplicate Layer to New Document"
+    },
+    {
       "name": "file-batch",
       "label": "Batch…"
     },

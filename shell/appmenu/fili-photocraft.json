@@ -302,6 +302,10 @@
           "exec": "fili-photocraft ctl --pid %pid action layer-duplicate"
         },
         {
+          "label": "Duplicate Layer to New Document",
+          "exec": "fili-photocraft ctl --pid %pid action layer-duplicate-new"
+        },
+        {
           "label": "Delete Layer",
           "exec": "fili-photocraft ctl --pid %pid action layer-delete"
         },

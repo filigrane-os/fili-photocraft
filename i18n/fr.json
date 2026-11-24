@@ -313,5 +313,6 @@
  "Actions": "Actions",
  "Input folder": "Dossier source",
  "Output folder": "Dossier de sortie",
- "Choose…": "Choisir…"
+ "Choose…": "Choisir…",
+ "Duplicate Layer to New Document": "Dupliquer le calque dans un nouveau document"
 }

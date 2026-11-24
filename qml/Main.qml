@@ -595,6 +595,8 @@ ApplicationWindow {
     function refreshRecent() { try { recentFiles = JSON.parse(Fili.recentFiles()); } catch (e) { recentFiles = []; } }
     function openFile(path) { canvas.open("file://" + path); refreshRecent(); canvas.zoomFit(); }
     function activateDocument(i) { canvas.run("document.activate", JSON.stringify({ document: i })); canvas.zoomFit(); }
+    // Copies a layer into another open document (the tab it was dropped on), or into a new one
+    function copyLayerToDocument(layer, document) { runCommand("layer.copyToDocument", { document: document, layers: [layer], source: sessionInfo.active }); canvas.zoomFit(); }
     function closeDocument(i) {
         if (i !== undefined && i !== sessionInfo.active) canvas.run("document.activate", JSON.stringify({ document: i }));
         canvas.run("file.close", JSON.stringify({ save: "discard" }));
@@ -940,7 +942,7 @@ ApplicationWindow {
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
-        onDropped: drop => { drop.urls.forEach(u => win.openFile(decodeURIComponent(u.toString().replace("file://", "")))); }
+        onDropped: drop => { drop.urls.forEach(u => { if (u.toString().indexOf("fili-layer://") !== 0) win.openFile(decodeURIComponent(u.toString().replace("file://", ""))); }); }
     }
     // BEGIN generated dialogs items
     FolderDialog {
@@ -1225,6 +1227,8 @@ ApplicationWindow {
         "file-close-document": { on: () => canvas.loaded, run: () => win.closeDocument() },
         "file-export-as": { on: () => canvas.loaded, run: () => exportDialog.open() },
         "export-preset": { on: () => canvas.loaded, run: (j) => { const o = JSON.parse(j); if (o.name && o.save) { if (o.format) win.exportFormat = o.format; if (o.quality) win.exportQuality = o.quality; if (o.scale) win.exportScale = o.scale; win.saveExportPreset(o.name); } else if (o.name) win.applyExportPreset(o.name); if (o.path) win.exportTo(o.path); } },
+        "layer-to-document": { on: () => activeLayer !== null && sessionInfo.documents && sessionInfo.documents.length > 1, run: (i) => win.copyLayerToDocument(activeLayer.id, Number(i || 0)) },
+        "layer-duplicate-new": { on: () => activeLayer !== null, run: () => win.runCommand("layer.duplicate", { layer: activeLayer.id, document: "new" }) },
         "file-batch": { on: () => true, run: () => batchDialog.open() },
         "batch-run": { on: () => true, run: (j) => { const o = JSON.parse(j); Fili.runBatch(o.actions, o.input, o.output, o.format || "", o.quality || 0); } },
         "file-quick-export": { on: () => canvas.loaded, run: () => quickExportDialog.open() },
@@ -2190,6 +2194,12 @@ ApplicationWindow {
                         id: layerEntry
                         required property var modelData
                         width: layersView.width
+                        // A layer dragged onto the tab of another document is copied there
+                        Drag.dragType: Drag.Automatic
+                        Drag.supportedActions: Qt.CopyAction
+                        Drag.mimeData: ({ "text/uri-list": "fili-layer://" + layerEntry.modelData.id })
+                        Drag.active: layerDrag.active
+                        DragHandler { id: layerDrag; target: null; acceptedButtons: Qt.LeftButton; dragThreshold: 12; enabled: win.sessionInfo.documents && win.sessionInfo.documents.length > 1 }
                         FiliLayerRow {
                             width: parent.width
                             label: layerEntry.modelData.name
@@ -2423,6 +2433,11 @@ ApplicationWindow {
         model: canvas.loaded ? win.sessionInfo.documents.map((d, i) => (d.dirty ? "\u2022 " : "") + d.name + (i === win.sessionInfo.active ? " @ " + Math.round(canvas.zoom * 100) + "% (RGB/8)" : "")) : []
         currentIndex: win.sessionInfo.active
         onTabClicked: i => { if (i !== win.sessionInfo.active) win.activateDocument(i); }
+        onTabDropped: (i, drop) => {
+            const urls = drop.urls.map(u => u.toString()), layers = urls.filter(u => u.indexOf("fili-layer://") === 0);
+            if (layers.length > 0) win.copyLayerToDocument(Number(layers[0].slice(13)), i);
+            else urls.forEach(u => win.openFile(decodeURIComponent(u.replace("file://", ""))));
+        }
         onCloseRequested: i => win.closeDocument(i)
     }
     // Rulers in document pixels along the top and the left of the canvas: a tick every step chosen to be at least 70 px apart
