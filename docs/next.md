@@ -76,9 +76,9 @@ Code:
     (`file.export.presets.*`), `photocraft-cli batch` entry. Note: `file.saveACopy` with overwrite does not clear the dirty dot.
 11. **Settings**: done (File > Settings… opens `~/.config/filigrane/fili-photocraft.toml`, a commented one is written the first time; `[brush]` size,
     hardness, opacity, flow, `[view]` rulers; View > Rulers, Ctrl+R). Units and autosave are not settings yet (no feature behind them).
-12. **Header/footer**: the footer follows `fili-theme footer`; there is no header (the options bar replaces it); decide if the header
-    option should show the standard anatomy header.
-13. **Brief for Lia** (`shell/lia/fili-photocraft.md`) and the ctl catalog: add worked examples for the pointer actions and the dialogs.
+12. **Header/footer**: decided: the options bar stays the top of the window, so the standard header is not shown whatever `fili-theme header`
+    says (the footer follows `fili-theme footer`). Every command is reachable from the fili-bar menu and shortcuts, as the rules ask.
+13. **Brief for Lia**: done (`shell/lia/fili-photocraft.md`: pointer examples, dialogs and panels as actions).
 14. Translations (`Fili.tr` strings; `i18n/fr.json` like the other applications).
 
 Publishing (outward actions: ask the user first, he tests everything live before any tag):
