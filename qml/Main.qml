@@ -109,13 +109,26 @@ ApplicationWindow {
         let r = null;
         if (activeLayer && activeLayer.bounds) { const b = activeLayer.bounds; r = [b[0], b[1], b[0] + b[2], b[1] + b[3]]; }
         if (!r || r[2] <= r[0] || r[3] <= r[1]) return;
-        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null };
+        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null, layer: activeLayer.id };
     }
-    function xformCancel() { canvas.endPreview(); xform = null; }
+    // Move > Show Transform Controls: the box follows the layer in hand while the Move tool is in hand
+    property bool showControls: false
+    property bool xformAuto: false
+    function syncControls() {
+        const want = showControls && tool === "move" && activeLayer !== null && activeLayer.bounds !== undefined;
+        if (xform && xformAuto && (!want || (!xform.drag && xform.layer !== activeLayer.id))) { canvas.endPreview(); xform = null; xformAuto = false; }
+        if (want && !xform) { startTransform(); xformAuto = xform !== null; }
+    }
+    onToolChanged: syncControls()
+    onShowControlsChanged: syncControls()
+    onActiveLayerChanged: syncControls()
+    function xformCancel() { canvas.endPreview(); xform = null; xformAuto = false; }
     function xformApply() {
         if (!xform) return;
         const x = xform; canvas.endPreview(); xform = null;
         canvas.run("edit.transform", JSON.stringify({ rect: x.rect, quad: x.quad }));
+        xformAuto = false;
+        syncControls();
     }
     function xformItemQuad() { return xform.quad.map(q => JSON.parse(canvas.toItem(q[0], q[1]))); }
     // The handles in canvas coordinates: 0-3 corners, 4-7 the middle of top, right, bottom, left
@@ -733,6 +746,7 @@ ApplicationWindow {
         "adjust-posterize": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.posterize", "{}") },
         "adjust-photo-filter": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.photoFilter", "{}") },
         "adjust-invert": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.invert", "{}") },
+        "view-transform-controls": { on: () => canvas.loaded, run: () => { win.showControls = !win.showControls; } },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
         "close": { on: () => true, run: () => Qt.quit() }
@@ -840,6 +854,7 @@ ApplicationWindow {
         Row {
             visible: win.tool === "move"
             spacing: FiliTheme.space3
+            FiliCheckBox { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Show Transform Controls"); checked: win.showControls; onToggled: win.showControls = !win.showControls }
             FiliCheckBox { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Auto-Select"); checked: win.autoSelect; onToggled: win.autoSelect = !win.autoSelect }
             FiliSelect {
                 anchors.verticalCenter: parent.verticalCenter

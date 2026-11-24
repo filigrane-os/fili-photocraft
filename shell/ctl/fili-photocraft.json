@@ -792,6 +792,10 @@
       "label": "New Invert Adjustment"
     },
     {
+      "name": "view-transform-controls",
+      "label": "Show Transform Controls"
+    },
+    {
       "name": "transform-apply"
     },
     {

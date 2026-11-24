@@ -55,7 +55,7 @@ Code:
    parameters as options of the shape tools, a colour picker per paint.
 2. **Transform on screen**: done 2026-11-24 (Edit > Free Transform, Ctrl+T: box with 8 handles, drag inside moves, just outside a corner
    rotates, Enter/Escape; the numeric dialog is Edit > Transform…). Not yet done for the selection (`select.transformSelection`).
-3. **Move > Show Transform Controls** (the checkbox PhotoCraft has in the move options).
+3. **Move > Show Transform Controls**: done (options bar checkbox and View menu).
 4. **Text**: a character/paragraph panel (`type.setStyle`: size, tracking, leading, alignment, colour of the existing layer), paragraph
    text (`box`), text on a path.
 5. **Layer styles**: a dialog per effect with all its parameters (today the menu applies the defaults), Effects rows in the layer list

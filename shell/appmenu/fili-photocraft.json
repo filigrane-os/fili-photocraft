@@ -712,6 +712,13 @@
           "label": "Debug Logs",
           "keys": "Ctrl+Shift+L",
           "exec": "fili-photocraft ctl --pid %pid action debug"
+        },
+        {
+          "sep": true
+        },
+        {
+          "label": "Show Transform Controls",
+          "exec": "fili-photocraft ctl --pid %pid action view-transform-controls"
         }
       ]
     },
