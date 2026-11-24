@@ -105,6 +105,13 @@ n = s["layers"]
 for key, val in [("size", 30), ("tracking", 50)]:
     ctl("action", "type-style", json.dumps({key: val}))
 s = ctl("state"); check("type: type.setStyle through ctl", "style" in s["lastStep"].lower() or "type" in s["lastStep"].lower(), s["lastStep"])
+act("layer-style-drop-shadow"); time.sleep(0.5)
+act("tool-rect"); drag(box)
+act("layer-style-drop-shadow"); time.sleep(0.5)
+s = ctl("state"); check("layer style: Drop Shadow adds an effects row", s["effects"] >= 1, s)
+act("effect-edit", "0"); time.sleep(0.3)
+act("effect-set", json.dumps({"distance": 20, "size": 9})); time.sleep(0.5)
+s = ctl("state"); check("layer style: the editor changes the effect", "style" in s["lastStep"].lower() or "shadow" in s["lastStep"].lower(), s["lastStep"])
 act("tool-move"); act("view-transform-controls"); time.sleep(0.3)
 check("show transform controls: the box follows the layer in hand", ctl("state")["transform"] is not None, ctl("state"))
 act("view-transform-controls"); time.sleep(0.3)

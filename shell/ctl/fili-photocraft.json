@@ -804,6 +804,14 @@
       "args": "JSON"
     },
     {
+      "name": "effect-edit",
+      "args": "[INDEX]"
+    },
+    {
+      "name": "effect-set",
+      "args": "JSON"
+    },
+    {
       "name": "transform-apply"
     },
     {

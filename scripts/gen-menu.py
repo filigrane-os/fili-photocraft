@@ -103,6 +103,7 @@ q=q.replace('    function setLayer(',qml_specs+'''    // BEGIN generated helpers
     function openParams(action) {
         const spec = dialogSpecs[action];
         paramSpec = spec;
+        paramUseFg = false;
         paramValues = spec.fields.map(f => String(f.value === "@w" ? docSize.w : f.value === "@h" ? docSize.h : f.value));
         paramDialog.open();
     }
@@ -110,6 +111,7 @@ q=q.replace('    function setLayer(',qml_specs+'''    // BEGIN generated helpers
         const p = Object.assign({}, paramSpec.extra);
         paramSpec.fields.forEach((f, i) => { const v = Number(paramValues[i].replace(",", ".")); if (!isNaN(v)) p[f.key] = v; });
         if (p.color === "$fg") p.color = brushColor;
+        if (paramSpec.colorKey && paramUseFg) p[paramSpec.colorKey] = brushColor;
         runCommand(paramSpec.cmd, p);
     }
     // END generated helpers
