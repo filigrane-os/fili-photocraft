@@ -87,6 +87,7 @@ acts+='        "save-copy": { on: () => canvas.loaded, run: () => saveDialog.ope
 acts+='        "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },\n'
 acts+='        "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },\n'
 acts+='        "select-quick-mask": { on: () => canvas.loaded, run: () => win.toggleQuickMask() },\n'
+acts+='        "select-transform": { on: () => canvas.loaded && win.marquee !== null, run: () => win.startTransform(true) },\n'
 acts+='        "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },\n'
 acts+='        "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },\n'
 for a,l,cmd,p,k in simple:
@@ -185,9 +186,9 @@ open(root+'qml/Main.qml','w').write(q)
 # ---------- ctl + menu
 cp=root+'shell/ctl/fili-photocraft.json'
 c=json.load(open(cp))
-gen=set(["save-copy","export-layers","edit-free-transform","layer-smart-replace","layer-smart-export","select-quick-mask"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
+gen=set(["save-copy","export-layers","edit-free-transform","layer-smart-replace","layer-smart-export","select-quick-mask","select-transform"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
 c['actions']=[a for a in c['actions'] if a['name'] not in gen]
-new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"},{"name":"select-quick-mask","label":"Edit in Quick Mask Mode","keys":"Q"},{"name":"layer-smart-replace","label":"Replace Contents","args":"[PATH]"},{"name":"layer-smart-export","label":"Export Contents","args":"[PATH]"}]
+new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"},{"name":"select-quick-mask","label":"Edit in Quick Mask Mode","keys":"Q"},{"name":"select-transform","label":"Transform Selection"},{"name":"layer-smart-replace","label":"Replace Contents","args":"[PATH]"},{"name":"layer-smart-export","label":"Export Contents","args":"[PATH]"}]
 lab={}
 for a,l,cmd,p,k in simple: new.append({k2:v for k2,v in {"name":a,"label":l,"keys":k}.items() if v}); lab[a]=(l,k)
 for a,l,cmd,t,fl,ex,k in dialogs: new.append({k2:v for k2,v in {"name":a,"label":l.rstrip("…"),"keys":k}.items() if v}); lab[a]=(l,k)
@@ -195,6 +196,10 @@ lab["save-copy"]=("Save a Copy…",savekey)
 lab["export-layers"]=("Export Layers to Files…",None)
 lab["edit-free-transform"]=("Free Transform","Ctrl+T")
 lab["select-quick-mask"]=("Edit in Quick Mask Mode","Q")
+lab["select-transform"]=("Transform Selection",None)
+# Hand-written actions of the File menu (their code is in Main.qml, outside the generated blocks)
+for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
+    lab[a_]=(l_,k_)
 lab["layer-smart-replace"]=("Replace Contents…",None)
 lab["layer-smart-export"]=("Export Contents…",None)
 i=[a['name'] for a in c['actions']].index('redo')+1
@@ -213,7 +218,7 @@ menus={x['label']:x for x in m['menus']}
 # File
 open_e=[e for e in menus['File']['children'] if 'action open' in e.get('exec','')][0]
 close_e=[e for e in menus['File']['children'] if 'action close' in e.get('exec','')][0]
-menus['File']['children']=[mk("file-new"),open_e,mk("save-copy"),mk("export-layers"),SEP,close_e]
+menus['File']['children']=[mk("file-new"),open_e,mk("file-open-recent"),SEP,mk("file-save"),mk("save-copy"),mk("export-layers"),mk("file-quick-export"),mk("file-save-web"),SEP,mk("settings"),SEP,mk("file-close-document"),close_e]
 undo=[e for e in menus['Edit']['children'] if 'action undo' in e.get('exec','')][0]; redo=[e for e in menus['Edit']['children'] if 'action redo' in e.get('exec','')][0]
 menus['Edit']['children']=[undo,redo,SEP]+[mk(a) for a in ["edit-cut","edit-copy","edit-copy-merged","edit-paste","edit-paste-in-place","edit-clear"]]+[SEP]+[mk(a) for a in ["edit-fill-foreground","edit-fill-background","edit-stroke","edit-content-aware-fill"]]+[SEP,mk("edit-free-transform"),mk("edit-transform-numeric"),SEP,sub("History",["history-step-backward","history-step-forward",None,"history-new-snapshot","history-clear"])]
 image={"label":"Image","children":[sub("Mode",["image-mode-rgb","image-mode-grayscale","image-mode-cmyk","image-mode-lab",None,"image-bits-eight","image-bits-sixteen"]),SEP,
@@ -238,7 +243,7 @@ flt={"label":"Filter","children":[
 lab["select-all"]=("Select All","Ctrl+A"); lab["deselect"]=("Deselect","Ctrl+D"); lab["select-inverse"]=("Inverse","Ctrl+Shift+I"); lab["select-sky"]=("Sky",None)
 menus['Select']['children']=[mk("select-all"),mk("deselect"),mk("select-reselect"),mk("select-inverse"),SEP,mk("select-subject"),mk("select-sky"),mk("select-focus-area"),mk("select-color-range"),SEP,
   sub("Modify",["select-border","select-smooth","select-expand","select-contract","select-feather"]),mk("select-grow"),mk("select-similar"),mk("select-refine-edge"),SEP,
-  mk("select-to-work-path"),mk("select-convert-to-shape"),SEP,mk("select-save"),mk("select-load"),SEP,mk("select-quick-mask")]
+  mk("select-to-work-path"),mk("select-convert-to-shape"),SEP,mk("select-save"),mk("select-load"),SEP,mk("select-transform"),mk("select-quick-mask")]
 order=[menus['File'],menus['Edit'],image,menus['Layer'],menus['Select'],flt,menus['View']]+([menus['Window']] if 'Window' in menus else [])+[menus['Tools']]
 m['menus']=order
 json.dump(m,open(mp,'w'),indent=2,ensure_ascii=False); open(mp,'a').write("\n")

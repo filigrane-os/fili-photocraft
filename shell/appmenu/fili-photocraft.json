@@ -25,6 +25,9 @@
           "exec": "fili-photocraft ctl --pid %pid action file-open-recent"
         },
         {
+          "sep": true
+        },
+        {
           "label": "Save",
           "keys": "Ctrl+S",
           "exec": "fili-photocraft ctl --pid %pid action file-save"
@@ -685,6 +688,10 @@
         },
         {
           "sep": true
+        },
+        {
+          "label": "Transform Selection",
+          "exec": "fili-photocraft ctl --pid %pid action select-transform"
         },
         {
           "label": "Edit in Quick Mask Mode",

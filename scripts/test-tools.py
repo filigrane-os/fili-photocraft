@@ -120,6 +120,12 @@ act("tool-rect"); drag(box); act("layer-mask-reveal-all"); time.sleep(0.8)
 act("paint-target", "mask"); act("tool-brush"); s = drag(line())
 check("masks: painting with the mask in hand targets the mask", s["target"] == "mask" and s["error"] == "", (s["target"], s["error"]))
 act("paint-target", "pixels")
+act("tool-marquee"); drag(box); act("select-transform"); h = ctl("state")["transform"]
+check("transform selection: the box shows over the selection", h is not None and len(h) == 8, h)
+if h:
+    drag([h[2], (h[2][0] + 20, h[2][1] + 10)]); act("transform-apply"); time.sleep(0.5); s = ctl("state")
+    check("transform selection: applying changes the selection", "transform" in s["lastStep"].lower() and s["error"] == "", (s["lastStep"], s["error"]))
+act("deselect")
 act("tool-move"); act("view-transform-controls"); time.sleep(0.3)
 check("show transform controls: the box follows the layer in hand", ctl("state")["transform"] is not None, ctl("state"))
 act("view-transform-controls"); time.sleep(0.3)

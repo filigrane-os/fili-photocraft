@@ -117,11 +117,12 @@ ApplicationWindow {
     // moves, a drag just outside a corner rotates. Enter applies `edit.transform` with the `quad`, Escape drops the box.
     // xform = { rect: [x0, y0, x1, y1] (the frame in document pixels), quad: [[x, y] x4] (TL, TR, BR, BL), drag: null | { mode, quad, from, ... } }
     property var xform: null
-    function startTransform() {
+    function startTransform(onSelection) {
         let r = null;
-        if (activeLayer && activeLayer.bounds) { const b = activeLayer.bounds; r = [b[0], b[1], b[0] + b[2], b[1] + b[3]]; }
+        if (onSelection === true && marquee) r = [marquee.x, marquee.y, marquee.x + marquee.w, marquee.y + marquee.h];
+        else if (activeLayer && activeLayer.bounds) { const b = activeLayer.bounds; r = [b[0], b[1], b[0] + b[2], b[1] + b[3]]; }
         if (!r || r[2] <= r[0] || r[3] <= r[1]) return;
-        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null, layer: activeLayer.id };
+        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null, layer: activeLayer ? activeLayer.id : 0, command: onSelection === true ? "select.transformSelection" : "edit.transform" };
     }
     // Move > Show Transform Controls: the box follows the layer in hand while the Move tool is in hand
     property bool showControls: false
@@ -138,7 +139,7 @@ ApplicationWindow {
     function xformApply() {
         if (!xform) return;
         const x = xform; canvas.endPreview(); xform = null;
-        canvas.run("edit.transform", JSON.stringify({ rect: x.rect, quad: x.quad }));
+        canvas.run(x.command, JSON.stringify({ rect: x.rect, quad: x.quad }));
         xformAuto = false;
         syncControls();
     }
@@ -208,7 +209,7 @@ ApplicationWindow {
             out = [tl, [tl[0] + U[0], tl[1] + U[1]], [tl[0] + U[0] + V[0], tl[1] + U[1] + V[1]], [tl[0] + V[0], tl[1] + V[1]]];
         }
         xform = Object.assign({}, xform, { quad: out, drag: dr });
-        canvas.preview("edit.transform", JSON.stringify({ rect: xform.rect, quad: out }));
+        canvas.preview(xform.command, JSON.stringify({ rect: xform.rect, quad: out }));
     }
     function xformRelease() {
         if (xform && xform.drag) xform = Object.assign({}, xform, { drag: null });
@@ -691,46 +692,6 @@ ApplicationWindow {
         fileMode: FileDialog.SaveFile
         onAccepted: win.runCommand("layer.smartObjects.exportContents", { path: decodeURIComponent(selectedFile.toString().replace("file://", "")) })
     }
-    // BEGIN generated dialogs items
-    FolderDialog {
-        id: exportLayersDialog
-        title: Fili.tr("Export Layers to Files")
-        onAccepted: win.runCommand("file.export.layersToFiles", { dir: decodeURIComponent(selectedFolder.toString().replace("file://", "")), format: "png" })
-    }
-    FileDialog {
-        id: saveDialog
-        title: Fili.tr("Save a Copy")
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["PNG (*.png)", "JPEG (*.jpg *.jpeg)", "WebP (*.webp)", "TIFF (*.tif *.tiff)", "PhotoCraft/Photoshop (*.psd)"]
-        onAccepted: { let p = selectedFile.toString().replace("file://", ""); if (!/\.[A-Za-z0-9]+$/.test(p)) p += ".png"; win.runCommand("file.saveACopy", { path: decodeURIComponent(p) }); }
-    }
-    FiliDialog {
-        id: paramDialog
-        title: win.paramSpec ? Fili.tr(win.paramSpec.title) : ""
-        confirmLabel: Fili.tr("OK")
-        cardWidth: 340
-        onAccepted: win.applyParams()
-        Column {
-            spacing: FiliTheme.space2
-            width: parent ? parent.width : 300
-            Repeater {
-                model: win.paramSpec ? win.paramSpec.fields : []
-                Row {
-                    required property var modelData
-                    required property int index
-                    spacing: FiliTheme.space3
-                    Text { width: 130; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr(modelData.label); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text; elide: Text.ElideRight }
-                    FiliTextField {
-                        width: 120
-                        text: win.paramValues[index] ?? ""
-                        onTextChanged: { const v = win.paramValues.slice(); v[index] = text; win.paramValues = v; }
-                        onAccepted: paramDialog.accept()
-                    }
-                }
-            }
-        }
-    }
-    // END generated dialogs items
     // Colour picker dialog: the swatches of the library and a hex field; `colorPickApply(hex)` receives the choice
     property var colorPickApply: null
     property string colorPickValue: "#000000"
@@ -820,6 +781,46 @@ ApplicationWindow {
         keys: ["text/uri-list"]
         onDropped: drop => { drop.urls.forEach(u => win.openFile(decodeURIComponent(u.toString().replace("file://", "")))); }
     }
+    // BEGIN generated dialogs items
+    FolderDialog {
+        id: exportLayersDialog
+        title: Fili.tr("Export Layers to Files")
+        onAccepted: win.runCommand("file.export.layersToFiles", { dir: decodeURIComponent(selectedFolder.toString().replace("file://", "")), format: "png" })
+    }
+    FileDialog {
+        id: saveDialog
+        title: Fili.tr("Save a Copy")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["PNG (*.png)", "JPEG (*.jpg *.jpeg)", "WebP (*.webp)", "TIFF (*.tif *.tiff)", "PhotoCraft/Photoshop (*.psd)"]
+        onAccepted: { let p = selectedFile.toString().replace("file://", ""); if (!/\.[A-Za-z0-9]+$/.test(p)) p += ".png"; win.runCommand("file.saveACopy", { path: decodeURIComponent(p) }); }
+    }
+    FiliDialog {
+        id: paramDialog
+        title: win.paramSpec ? Fili.tr(win.paramSpec.title) : ""
+        confirmLabel: Fili.tr("OK")
+        cardWidth: 340
+        onAccepted: win.applyParams()
+        Column {
+            spacing: FiliTheme.space2
+            width: parent ? parent.width : 300
+            Repeater {
+                model: win.paramSpec ? win.paramSpec.fields : []
+                Row {
+                    required property var modelData
+                    required property int index
+                    spacing: FiliTheme.space3
+                    Text { width: 130; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr(modelData.label); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text; elide: Text.ElideRight }
+                    FiliTextField {
+                        width: 120
+                        text: win.paramValues[index] ?? ""
+                        onTextChanged: { const v = win.paramValues.slice(); v[index] = text; win.paramValues = v; }
+                        onAccepted: paramDialog.accept()
+                    }
+                }
+            }
+        }
+    }
+    // END generated dialogs items
     FileDialog {
         id: openDialog
         title: Fili.tr("Open Image")
@@ -895,6 +896,7 @@ ApplicationWindow {
         "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },
         "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },
         "select-quick-mask": { on: () => canvas.loaded, run: () => win.toggleQuickMask() },
+        "select-transform": { on: () => canvas.loaded && win.marquee !== null, run: () => win.startTransform(true) },
         "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },
         "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },
         "edit-cut": { on: () => canvas.loaded, run: () => win.runCommand("edit.cut", {}) },
