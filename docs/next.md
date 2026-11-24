@@ -68,8 +68,8 @@ Code:
 8. **Smart objects and filters**: menu entries done (Layer > Smart Objects: convert, to layers, rasterize, edit/replace/export contents, reset
    transform, via copy, update, embed linked; Layer > Smart Filter: disable/clear). Still open: a row per smart filter in the list with its eye
    and parameters (`layer.smartFilter.setParams|setVisible|move`), warps, stack modes, Camera RAW-style develop.
-9. **Selection**: marching ants (the outline is a plain accent rectangle of the bounding box; the engine gives the mask surface),
-   Select and Mask workspace, quick mask painting, save/load selection.
+9. **Selection**: marching ants done (edges of the mask, black/white dashes), Quick Mask (Q, Select menu; painting goes to `target: quickMask`),
+   Save/Load Selection (Select menu and Channels panel). Select and Mask workspace: not done (Refine Edge dialog only).
 10. **Open/save**: Save (overwrite the opened file, with a confirmation), several documents (tabs, `file.openAs`), recent files,
     drag and drop between documents, export presets (`file.export.presets.*`), Save for Web, `photocraft-cli batch` entry.
 11. **Settings** (`~/.config/filigrane/fili-photocraft.toml` and a "Settings…" menu entry): default brush, units, rulers, autosave.

@@ -383,6 +383,14 @@ ApplicationWindow {
     // What the painting commands write to: the pixels of the layer in hand, its mask, or an alpha channel (`target` of the engine's commands).
     // The Layers panel sets it with the layer and mask pictures, the Channels panel with a click on a channel.
     property var paintTarget: "pixels"
+    // Quick Mask: the selection shown as a red overlay that the painting tools edit; leaving it makes the painted mask the selection
+    property bool quickMaskOn: false
+    property var targetBeforeQuickMask: "pixels"
+    function toggleQuickMask() {
+        quickMaskOn = !quickMaskOn;
+        if (quickMaskOn) { targetBeforeQuickMask = paintTarget; paintTarget = "quickMask"; } else paintTarget = targetBeforeQuickMask;
+        canvas.run("select.editInQuickMaskMode", JSON.stringify({ on: quickMaskOn }));
+    }
     function setPaintTarget(t) {
         paintTarget = t;
         canvas.run("channel.target", JSON.stringify({ channel: t === "pixels" ? "composite" : t === "mask" ? "mask" : t.channel }));
@@ -760,6 +768,7 @@ ApplicationWindow {
         "save-copy": { on: () => canvas.loaded, run: () => saveDialog.open() },
         "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },
         "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },
+        "select-quick-mask": { on: () => canvas.loaded, run: () => win.toggleQuickMask() },
         "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },
         "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },
         "edit-cut": { on: () => canvas.loaded, run: () => win.runCommand("edit.cut", {}) },
@@ -835,7 +844,8 @@ ApplicationWindow {
         "select-focus-area": { on: () => canvas.loaded, run: () => win.runCommand("select.focusArea", {}) },
         "select-to-work-path": { on: () => canvas.loaded, run: () => win.runCommand("select.toWorkPath", {}) },
         "select-convert-to-shape": { on: () => canvas.loaded, run: () => win.runCommand("select.convertToShape", {}) },
-        "select-quick-mask": { on: () => canvas.loaded, run: () => win.runCommand("select.editInQuickMaskMode", {}) },
+        "select-save": { on: () => canvas.loaded, run: () => win.runCommand("select.saveSelection", {}) },
+        "select-load": { on: () => canvas.loaded, run: () => win.runCommand("select.loadSelection", { channel: "targeted" }) },
         "edit-content-aware-fill": { on: () => canvas.loaded, run: () => win.runCommand("edit.contentAwareFill", {}) },
         "history-new-snapshot": { on: () => canvas.loaded, run: () => win.runCommand("history.newSnapshot", {}) },
         "history-clear": { on: () => canvas.loaded, run: () => win.runCommand("history.clear", {}) },
@@ -924,7 +934,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -993,6 +1003,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Alt+C"; onActivated: win.runAction("image-canvas-size") }
     Shortcut { sequence: "Ctrl+Shift+S"; onActivated: win.runAction("save-copy") }
     Shortcut { sequence: "Ctrl+T"; onActivated: win.runAction("edit-free-transform") }
+    Shortcut { sequence: "Q"; onActivated: win.runAction("select-quick-mask") }
     // END generated shortcuts
     Shortcut { sequence: "Ctrl+A"; onActivated: win.runAction("select-all") }
     Shortcut { sequence: "Ctrl+D"; onActivated: win.runAction("deselect") }
@@ -1920,24 +1931,34 @@ ApplicationWindow {
                     }
                 }
             }
-            ListView {
-                id: channelsView
-                clip: true
-                model: win.channelList
-                KineticScroll {}
-                delegate: FiliLayerRow {
-                    required property var modelData
-                    width: channelsView.width
-                    label: modelData.name
-                    layerVisible: modelData.visible !== false
-                    selected: modelData.alphaIndex !== undefined ? JSON.stringify(win.paintTarget) === JSON.stringify({ channel: modelData.alphaIndex }) : modelData.composite === true && win.paintTarget === "pixels"
-                    onClicked: {
-                        if (modelData.alphaIndex !== undefined) win.setPaintTarget({ channel: modelData.alphaIndex });
-                        else { win.paintTarget = "pixels"; canvas.run("channel.target", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name })); }
+            Item {
+                ListView {
+                    id: channelsView
+                    anchors { left: parent.left; right: parent.right; top: parent.top; bottom: channelButtons.top }
+                    clip: true
+                    model: win.channelList
+                    KineticScroll {}
+                    delegate: FiliLayerRow {
+                        required property var modelData
+                        width: channelsView.width
+                        label: modelData.name
+                        layerVisible: modelData.visible !== false
+                        selected: modelData.alphaIndex !== undefined ? JSON.stringify(win.paintTarget) === JSON.stringify({ channel: modelData.alphaIndex }) : modelData.composite === true && win.paintTarget === "pixels"
+                        onClicked: {
+                            if (modelData.alphaIndex !== undefined) win.setPaintTarget({ channel: modelData.alphaIndex });
+                            else { win.paintTarget = "pixels"; canvas.run("channel.target", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name })); }
+                        }
+                        onVisibilityToggled: canvas.run("channel.setVisible", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name }))
                     }
-                    onVisibilityToggled: canvas.run("channel.setVisible", JSON.stringify({ channel: modelData.composite ? "composite" : modelData.name }))
+                    FiliScrollBar { flick: channelsView; anchors { top: parent.top; bottom: parent.bottom; right: parent.right } }
                 }
-                FiliScrollBar { flick: channelsView; anchors { top: parent.top; bottom: parent.bottom; right: parent.right } }
+                Row {
+                    id: channelButtons
+                    anchors { left: parent.left; bottom: parent.bottom; margins: FiliTheme.space2 }
+                    spacing: FiliTheme.space2
+                    FiliButton { label: Fili.tr("Save Selection"); enabled: win.selectionEdges.length > 0; onClicked: win.runAction("select-save") }
+                    FiliButton { label: Fili.tr("Load Selection"); onClicked: win.runAction("select-load") }
+                }
             }
             Item {
                 ListView {

@@ -644,7 +644,22 @@
           "exec": "fili-photocraft ctl --pid %pid action select-convert-to-shape"
         },
         {
+          "sep": true
+        },
+        {
+          "label": "Save Selection",
+          "exec": "fili-photocraft ctl --pid %pid action select-save"
+        },
+        {
+          "label": "Load Selection",
+          "exec": "fili-photocraft ctl --pid %pid action select-load"
+        },
+        {
+          "sep": true
+        },
+        {
           "label": "Edit in Quick Mask Mode",
+          "keys": "Q",
           "exec": "fili-photocraft ctl --pid %pid action select-quick-mask"
         }
       ]

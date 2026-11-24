@@ -284,6 +284,11 @@
       "keys": "Ctrl+T"
     },
     {
+      "name": "select-quick-mask",
+      "label": "Edit in Quick Mask Mode",
+      "keys": "Q"
+    },
+    {
       "name": "layer-smart-replace",
       "label": "Replace Contents…",
       "args": "[PATH]"
@@ -591,8 +596,12 @@
       "label": "Convert to Shape"
     },
     {
-      "name": "select-quick-mask",
-      "label": "Edit in Quick Mask Mode"
+      "name": "select-save",
+      "label": "Save Selection"
+    },
+    {
+      "name": "select-load",
+      "label": "Load Selection"
     },
     {
       "name": "edit-content-aware-fill",
