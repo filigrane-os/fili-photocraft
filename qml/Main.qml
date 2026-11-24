@@ -349,6 +349,23 @@ ApplicationWindow {
             return out;
         } catch (e) { return []; }
     }
+    // Shape layer in hand: its fill, outline and live geometry (rounded radius, polygon sides, star ratio) from `shape.info`, edited with `shape.edit`
+    readonly property var shapeInfo: {
+        canvas.layers;
+        if (!activeLayer || activeLayer.kind !== "Shape") return null;
+        try { return JSON.parse(canvas.ask("shape.info", JSON.stringify({ layer: activeLayer.id }))); } catch (e) { return null; }
+    }
+    readonly property var shapeLive: shapeInfo && shapeInfo.live ? shapeInfo.live : null
+    function liveValue(camel, snake, fallback) { const l = shapeLive; return l ? (l[camel] ?? l[snake] ?? fallback) : fallback; }
+    readonly property real shapeRadius: shapeLive && shapeLive.radii ? Math.max.apply(null, shapeLive.radii) : liveValue("cornerRadius", "corner_radius", 0)
+    readonly property bool shapeHasRadius: shapeInfo !== null && (shapeInfo.kind === "rect" || shapeInfo.kind === "roundedRect" || shapeInfo.kind === "polygon" || shapeInfo.kind === "star" || shapeInfo.kind === "triangle")
+    readonly property bool shapeHasSides: shapeInfo !== null && (shapeInfo.kind === "polygon" || shapeInfo.kind === "star")
+    function shapeSolid(f) { return typeof f === "string" ? f : "transparent"; }
+    function editShape(params) { if (activeLayer) canvas.run("shape.edit", JSON.stringify(Object.assign({ layer: activeLayer.id }, params))); }
+    function shapeRadiusParams(v) {
+        if (shapeLive && shapeLive.radii) return { radius: v };
+        return { cornerRadius: v };
+    }
     property var anchorDrag: null
     function anchorParams(move) { return JSON.stringify({ name: "layer", layer: activeLayer.id, anchors: [[anchorDrag.sp, anchorDrag.k]], move: move }); }
     // Gradients and patterns of the engine; the gradient tool and the paint bucket use the ones picked in the panels
@@ -1158,6 +1175,81 @@ ApplicationWindow {
                                     spacing: FiliTheme.space2
                                     Text { text: modelData[0]; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
                                     Text { text: (win.activeLayer && win.activeLayer.bounds ? win.activeLayer.bounds[modelData[1]] : "") + " px"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text }
+                                }
+                            }
+                        }
+                        Column {
+                            id: shapeSection
+                            visible: win.shapeInfo !== null
+                            width: parent.width
+                            spacing: FiliTheme.space2
+                            Rectangle { width: parent.width; height: 1; color: FiliTheme.border }
+                            Text { text: Fili.tr("Shape"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }
+                            Repeater {
+                                model: [{ key: "fill", label: Fili.tr("Fill") }, { key: "stroke", label: Fili.tr("Stroke") }]
+                                Row {
+                                    id: paintRow
+                                    required property var modelData
+                                    readonly property var paint: win.shapeInfo ? (modelData.key === "fill" ? win.shapeInfo.fill : (win.shapeInfo.stroke ? win.shapeInfo.stroke.fill : null)) : null
+                                    spacing: FiliTheme.space2
+                                    Text { width: 56; anchors.verticalCenter: parent.verticalCenter; text: paintRow.modelData.label; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
+                                    Rectangle {
+                                        width: 28; height: 20; radius: 3
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: win.shapeSolid(paintRow.paint)
+                                        border { width: 1; color: FiliTheme.border }
+                                        Text { anchors.centerIn: parent; visible: paintRow.paint === null || paintRow.paint === undefined; text: "\u2205"; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
+                                    }
+                                    FiliButton {
+                                        label: Fili.tr("Foreground")
+                                        onClicked: win.editShape(paintRow.modelData.key === "fill" ? { fill: win.brushColor } : { stroke: { color: win.brushColor, width: win.shapeInfo.stroke ? win.shapeInfo.stroke.width : 4 } })
+                                    }
+                                    FiliButton {
+                                        label: Fili.tr("None")
+                                        onClicked: win.editShape(paintRow.modelData.key === "fill" ? { fill: null } : { stroke: null })
+                                    }
+                                }
+                            }
+                            Repeater {
+                                model: [
+                                    { key: "strokeWidth", label: Fili.tr("Width"), min: 1, max: 50, unit: " px" },
+                                    { key: "radius", label: Fili.tr("Radius"), min: 0, max: 200, unit: " px" },
+                                    { key: "sides", label: Fili.tr("Sides"), min: 3, max: 30, unit: "" },
+                                    { key: "starRatio", label: Fili.tr("Star ratio"), min: 1, max: 100, unit: " %" }
+                                ]
+                                Item {
+                                    id: liveRow
+                                    required property var modelData
+                                    readonly property real current: {
+                                        const i = win.shapeInfo;
+                                        if (!i) return 0;
+                                        if (modelData.key === "strokeWidth") return i.stroke ? i.stroke.width : 0;
+                                        if (modelData.key === "radius") return win.shapeRadius;
+                                        if (modelData.key === "sides") return win.liveValue("sides", "sides", 5);
+                                        return Math.round(win.liveValue("starRatio", "star_ratio", 1) * 100);
+                                    }
+                                    visible: modelData.key === "strokeWidth" ? win.shapeInfo !== null && win.shapeInfo.stroke !== null && win.shapeInfo.stroke !== undefined
+                                        : modelData.key === "radius" ? win.shapeHasRadius
+                                        : modelData.key === "sides" ? win.shapeHasSides
+                                        : win.shapeInfo !== null && win.shapeInfo.kind === "star"
+                                    width: parent.width
+                                    height: visible ? 26 : 0
+                                    Text { id: liveLabel; width: 56; anchors { left: parent.left; verticalCenter: parent.verticalCenter } text: liveRow.modelData.label; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.muted }
+                                    Text { id: liveValueText; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: 56; horizontalAlignment: Text.AlignRight; text: Math.round(liveSlider.dragging ? liveRow.modelData.min + liveSlider.value * (liveRow.modelData.max - liveRow.modelData.min) : liveRow.current) + liveRow.modelData.unit; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                                    FiliSlider {
+                                        id: liveSlider
+                                        anchors { left: liveLabel.right; right: liveValueText.left; rightMargin: FiliTheme.space3; verticalCenter: parent.verticalCenter }
+                                        Binding on value { when: !liveSlider.dragging; value: Math.max(0, Math.min(1, (liveRow.current - liveRow.modelData.min) / (liveRow.modelData.max - liveRow.modelData.min))) }
+                                        onMoved: v => value = v
+                                        onReleased: {
+                                            const n = Math.round(liveRow.modelData.min + value * (liveRow.modelData.max - liveRow.modelData.min));
+                                            const k = liveRow.modelData.key;
+                                            if (k === "strokeWidth") win.editShape({ stroke: { width: n } });
+                                            else if (k === "radius") win.editShape(win.shapeRadiusParams(n));
+                                            else if (k === "sides") win.editShape({ sides: n });
+                                            else win.editShape({ starRatio: n / 100 });
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -50,8 +50,9 @@ panel icons, status bar. The menu lives in the fili-bar (fallback menu `shell/ap
 ## Left to do
 
 Code:
-1. **Edit a shape** after creating it: fill and outline colours in Properties (the data is `shape.info`; `shape.edit`), the live
-   shape (rounded radius, polygon sides, star ratio) as options of the shape tools.
+1. **Edit a shape**: Properties has a Shape section (fill/stroke from the foreground colour or none, stroke width, radius, sides, star
+   ratio through `shape.edit`), written 2026-11-24 but **not yet seen on a capture** (check it live). Still open: the same live
+   parameters as options of the shape tools, a colour picker per paint.
 2. **Transform on screen**: Free Transform is only a dialog (scale, rotate, move). A box with handles over the layer
    (`edit.transform` with `quad`), also for the selection (`select.transformSelection`).
 3. **Move > Show Transform Controls** (the checkbox PhotoCraft has in the move options).
