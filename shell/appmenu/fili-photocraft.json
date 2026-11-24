@@ -42,6 +42,10 @@
           "exec": "fili-photocraft ctl --pid %pid action export-layers"
         },
         {
+          "label": "Export As…",
+          "exec": "fili-photocraft ctl --pid %pid action file-export-as"
+        },
+        {
           "label": "Quick Export…",
           "exec": "fili-photocraft ctl --pid %pid action file-quick-export"
         },

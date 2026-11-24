@@ -174,6 +174,9 @@ act("tool-brush"); drag(line()); s = ctl("state"); check("save: a changed docume
 act("file-save"); time.sleep(0.3); act("save-confirm"); time.sleep(1.0); s = ctl("state")
 check("save: Save writes the file and clears the dirty mark", s["error"] == "" and s["dirty"] is False, (s["error"], s["dirty"]))
 act("view-rulers"); s = ctl("state"); check("settings: View > Rulers toggles the rulers", s["rulers"] is False, s["rulers"]); act("view-rulers")
+out = tmp / "export.jpg"
+act("export-preset", json.dumps({"name": "Web small", "save": True, "format": "jpg", "quality": 70, "scale": 50, "path": str(out)})); time.sleep(1.2); s = ctl("state")
+check("export: a preset is saved and used", s["error"] == "" and "Web small" in s["exportPresets"] and out.exists(), (s["error"], s["exportPresets"], out.exists()))
 act("tool-crop"); w0 = ctl("state")["info"]; s = drag(box); check("crop: a drag changes the size", s["info"] != w0, s["info"])
 act("undo"); act("undo")
 

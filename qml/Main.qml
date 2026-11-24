@@ -606,6 +606,33 @@ ApplicationWindow {
         if (!d) return;
         if (d.path) saveConfirm.open(); else saveDialog.open();
     }
+    // Export As…: a format, a quality and a scale, kept as named presets of the engine (`file.export.presets.*`)
+    property string exportFormat: "png"
+    property int exportQuality: 85
+    property int exportScale: 100
+    property string exportPresetName: ""
+    readonly property var exportPresets: { canvas.layers; exportPresetsRevision; try { return JSON.parse(canvas.ask("file.export.presets.list", "{}")).presets.map(p => ({ name: p.name, settings: p.settings ?? p })); } catch (e) { return []; } }
+    property int exportPresetsRevision: 0
+    function applyExportPreset(name) {
+        const p = exportPresets.find(x => x.name === name);
+        if (!p) return;
+        exportPresetName = name;
+        const st = p.settings;
+        if (st.format) exportFormat = st.format === "jpeg" ? "jpg" : st.format;
+        if (st.quality !== undefined) exportQuality = st.quality;
+        if (st.scale !== undefined) exportScale = st.scale;
+    }
+    function saveExportPreset(name) {
+        if (name === "") return;
+        canvas.ask("file.export.presets.save", JSON.stringify({ name: name, settings: { format: exportFormat, quality: exportQuality, scale: exportScale } }));
+        exportPresetName = name;
+        exportPresetsRevision++;
+    }
+    function deleteExportPreset(name) { canvas.ask("file.export.presets.delete", JSON.stringify({ name: name })); exportPresetName = ""; exportPresetsRevision++; }
+    function exportTo(path) {
+        if (exportFormat === "tif") runCommand("file.saveACopy", { path: path });
+        else runCommand("file.export.saveForWebLegacy", { path: path, format: exportFormat === "jpg" ? "jpeg" : exportFormat === "webp" ? "webp" : "png24", quality: exportQuality, percent: exportScale });
+    }
     // Layer styles: the parameters of each effect the editor shows. `path` reads the value in the effect data of `layer.layerStyle` (dots go
     // into sub-objects), `scale` turns it into the unit the command takes; `def` is used when the effect does not have it.
     readonly property var effectSpecs: ({
@@ -803,6 +830,51 @@ ApplicationWindow {
                 }
             }
         }
+    }
+    FiliDialog {
+        id: exportDialog
+        title: Fili.tr("Export As")
+        confirmLabel: Fili.tr("Export…")
+        cardWidth: 400
+        onAccepted: exportFileDialog.open()
+        Column {
+            width: parent ? parent.width : 360
+            spacing: FiliTheme.space2
+            Row {
+                spacing: FiliTheme.space3
+                Text { width: 110; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Preset"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                FiliSelect { width: 170; model: win.exportPresets.map(p => ({ label: p.name, value: p.name })); current: win.exportPresetName; placeholder: Fili.tr("None"); onPicked: v => win.applyExportPreset(v) }
+                FiliButton { label: Fili.tr("Delete"); visible: win.exportPresetName !== ""; onClicked: win.deleteExportPreset(win.exportPresetName) }
+            }
+            Row {
+                spacing: FiliTheme.space3
+                Text { width: 110; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Format"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                FiliSelect { width: 170; model: [{ label: "PNG", value: "png" }, { label: "JPEG", value: "jpg" }, { label: "WebP", value: "webp" }, { label: "TIFF", value: "tif" }]; current: win.exportFormat; onPicked: v => win.exportFormat = v }
+            }
+            Row {
+                spacing: FiliTheme.space3
+                visible: win.exportFormat === "jpg" || win.exportFormat === "webp"
+                Text { width: 110; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Quality") + " " + win.exportQuality; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                FiliSlider { width: 170; anchors.verticalCenter: parent.verticalCenter; value: (win.exportQuality - 1) / 99; onMoved: v => win.exportQuality = Math.round(1 + v * 99) }
+            }
+            Row {
+                spacing: FiliTheme.space3
+                visible: win.exportFormat !== "tif"
+                Text { width: 110; anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Scale") + " " + win.exportScale + " %"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                FiliSlider { width: 170; anchors.verticalCenter: parent.verticalCenter; value: (win.exportScale - 1) / 399; onMoved: v => win.exportScale = Math.round(1 + v * 399) }
+            }
+            Row {
+                spacing: FiliTheme.space2
+                FiliTextField { id: presetNameField; width: 200; placeholder: Fili.tr("Preset name") }
+                FiliButton { label: Fili.tr("Save as preset"); enabled: presetNameField.text !== ""; onClicked: { win.saveExportPreset(presetNameField.text); presetNameField.text = ""; } }
+            }
+        }
+    }
+    FileDialog {
+        id: exportFileDialog
+        title: Fili.tr("Export As")
+        fileMode: FileDialog.SaveFile
+        onAccepted: win.exportTo(decodeURIComponent(selectedFile.toString().replace("file://", "")))
     }
     FileDialog {
         id: quickExportDialog
@@ -1107,6 +1179,8 @@ ApplicationWindow {
         "file-save": { on: () => canvas.loaded, run: () => win.saveDocument() },
         "file-open-recent": { on: () => true, run: () => { win.refreshRecent(); recentDialog.open(); } },
         "file-close-document": { on: () => canvas.loaded, run: () => win.closeDocument() },
+        "file-export-as": { on: () => canvas.loaded, run: () => exportDialog.open() },
+        "export-preset": { on: () => canvas.loaded, run: (j) => { const o = JSON.parse(j); if (o.name && o.save) { if (o.format) win.exportFormat = o.format; if (o.quality) win.exportQuality = o.quality; if (o.scale) win.exportScale = o.scale; win.saveExportPreset(o.name); } else if (o.name) win.applyExportPreset(o.name); if (o.path) win.exportTo(o.path); } },
         "file-quick-export": { on: () => canvas.loaded, run: () => quickExportDialog.open() },
         "file-save-web": { on: () => canvas.loaded, run: () => saveWebDialog.open() },
         "close": { on: () => true, run: () => Qt.quit() }
@@ -1124,7 +1198,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {

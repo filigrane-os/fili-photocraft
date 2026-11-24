@@ -967,6 +967,14 @@
       "keys": "Ctrl+W"
     },
     {
+      "name": "file-export-as",
+      "label": "Export As…"
+    },
+    {
+      "name": "export-preset",
+      "args": "JSON"
+    },
+    {
       "name": "file-quick-export",
       "label": "Quick Export…"
     },

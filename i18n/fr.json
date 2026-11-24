@@ -296,5 +296,15 @@
  "Pattern Overlay": "Incrustation motif",
  "Use the current pattern": "Utiliser le motif courant",
  "Layer Style: Satin": "Style de calque : Satin",
- "Layer Style: Pattern Overlay": "Style de calque : Incrustation motif"
+ "Layer Style: Pattern Overlay": "Style de calque : Incrustation motif",
+ "Export As": "Exporter sous",
+ "Export…": "Exporter…",
+ "Preset": "Préréglage",
+ "Format": "Format",
+ "Quality": "Qualité",
+ "Scale": "Échelle",
+ "Preset name": "Nom du préréglage",
+ "Save as preset": "Enregistrer comme préréglage",
+ "Export As…": "Exporter sous…",
+ "Quick Export…": "Export rapide…"
 }
