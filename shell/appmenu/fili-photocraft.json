@@ -339,6 +339,14 @@
               "exec": "fili-photocraft ctl --pid %pid action layer-style-gradient-overlay"
             },
             {
+              "label": "Pattern Overlay",
+              "exec": "fili-photocraft ctl --pid %pid action layer-style-pattern-overlay"
+            },
+            {
+              "label": "Satin",
+              "exec": "fili-photocraft ctl --pid %pid action layer-style-satin"
+            },
+            {
               "label": "Stroke…",
               "exec": "fili-photocraft ctl --pid %pid action layer-style-stroke"
             },

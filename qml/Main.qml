@@ -609,31 +609,42 @@ ApplicationWindow {
     // Layer styles: the parameters of each effect the editor shows. `path` reads the value in the effect data of `layer.layerStyle` (dots go
     // into sub-objects), `scale` turns it into the unit the command takes; `def` is used when the effect does not have it.
     readonly property var effectSpecs: ({
-        "Drop Shadow": { cmd: "dropShadow", variant: "DropShadow", color: "color", fields: [
+        "Drop Shadow": { contour: true, cmd: "dropShadow", variant: "DropShadow", color: "color", fields: [
             { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 75 }, { key: "angle", label: "Angle (°)", path: "angle", def: 120 },
             { key: "distance", label: "Distance (px)", path: "distance", def: 5 }, { key: "spread", label: "Spread (%)", path: "spread", def: 0 },
             { key: "size", label: "Size (px)", path: "size", def: 5 }, { key: "noise", label: "Noise (%)", path: "noise", def: 0 }] },
-        "Inner Shadow": { cmd: "innerShadow", variant: "InnerShadow", color: "color", fields: [
+        "Inner Shadow": { contour: true, cmd: "innerShadow", variant: "InnerShadow", color: "color", fields: [
             { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 75 }, { key: "angle", label: "Angle (°)", path: "angle", def: 120 },
             { key: "distance", label: "Distance (px)", path: "distance", def: 5 }, { key: "choke", label: "Choke (%)", path: "spread", def: 0 },
             { key: "size", label: "Size (px)", path: "size", def: 5 }, { key: "noise", label: "Noise (%)", path: "noise", def: 0 }] },
-        "Outer Glow": { cmd: "outerGlow", variant: "OuterGlow", color: "color", fields: [
+        "Outer Glow": { contour: true, cmd: "outerGlow", variant: "OuterGlow", color: "color", fields: [
             { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 35 }, { key: "spread", label: "Spread (%)", path: "spread", def: 0 },
             { key: "size", label: "Size (px)", path: "size", def: 7 }, { key: "range", label: "Range (%)", path: "range", def: 50 }, { key: "noise", label: "Noise (%)", path: "noise", def: 0 }] },
-        "Inner Glow": { cmd: "innerGlow", variant: "InnerGlow", color: "color", fields: [
+        "Inner Glow": { contour: true, cmd: "innerGlow", variant: "InnerGlow", color: "color", fields: [
             { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 75 }, { key: "choke", label: "Choke (%)", path: "spread", def: 0 },
             { key: "size", label: "Size (px)", path: "size", def: 5 }, { key: "range", label: "Range (%)", path: "range", def: 50 }, { key: "noise", label: "Noise (%)", path: "noise", def: 0 }] },
         "Stroke": { cmd: "stroke", variant: "Stroke", color: "color", fields: [
             { key: "size", label: "Size (px)", path: "size", def: 3 }, { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 100 }] },
         "Color Overlay": { cmd: "colorOverlay", variant: "ColorOverlay", color: "color", fields: [
             { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 100 }] },
-        "Gradient Overlay": { cmd: "gradientOverlay", variant: "GradientOverlay", fields: [
+        "Gradient Overlay": { cmd: "gradientOverlay", variant: "GradientOverlay", gradient: true, fields: [
             { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 100 }, { key: "angle", label: "Angle (°)", path: "gradient.angle", def: 90 },
             { key: "scale", label: "Scale (%)", path: "gradient.scale", scale: 100, def: 100 }] },
+        "Satin": { cmd: "satin", variant: "Satin", color: "color", contour: true, fields: [
+            { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 50 }, { key: "angle", label: "Angle (°)", path: "angle", def: 19 },
+            { key: "distance", label: "Distance (px)", path: "distance", def: 11 }, { key: "size", label: "Size (px)", path: "size", def: 14 }] },
+        "Pattern Overlay": { cmd: "patternOverlay", variant: "PatternOverlay", pattern: true, fields: [
+            { key: "opacity", label: "Opacity (%)", path: "common.opacity", scale: 100, def: 100 }, { key: "scale", label: "Scale (%)", path: "scale", scale: 100, def: 100 }, { key: "angle", label: "Angle (°)", path: "angle", def: 0 }] },
         "Bevel & Emboss": { cmd: "bevelEmboss", variant: "BevelEmboss", fields: [
             { key: "depth", label: "Depth (%)", path: "depth", def: 100 }, { key: "size", label: "Size (px)", path: "size", def: 5 }, { key: "soften", label: "Soften (px)", path: "soften", def: 0 },
             { key: "angle", label: "Angle (°)", path: "angle", def: 120 }, { key: "altitude", label: "Altitude (°)", path: "altitude", def: 30 }] }
     })
+    readonly property var contourNames: ["Linear", "Cone", "Cone - Inverted", "Cove - Deep", "Cove - Shallow", "Gaussian", "Half Round", "Ring", "Ring - Double", "Rolling Slope - Descending", "Rounded Steps", "Sawtooth 1"].map(n => ({ label: n, value: n }))
+    function effectString(data, path, def) {
+        let v = data;
+        path.split(".").forEach(k => { v = v !== undefined && v !== null ? v[k] : undefined; });
+        return typeof v === "string" ? v : def;
+    }
     function effectValue(data, f) {
         let v = data;
         f.path.split(".").forEach(k => { v = v !== undefined && v !== null ? v[k] : undefined; });
@@ -651,9 +662,24 @@ ApplicationWindow {
         paramSpec = { cmd: "layer.layerStyle." + spec.cmd, title: "Layer Style: " + name, fields: spec.fields.map(f => ({ key: f.key, label: f.label, value: data ? effectValue(data, f) : f.def })), extra: { layer: layer.id }, colorKey: spec.color ?? "" };
         paramValues = paramSpec.fields.map(f => String(f.value));
         paramUseFg = false;
+        const sels = [{ key: "blend", label: "Blend mode", options: blendModes, value: data ? effectString(data, "common.blend", "Normal") : "Normal" }];
+        if (spec.contour) sels.push({ key: "contour", label: "Contour", options: contourNames, value: data ? effectString(data, "contour", "Linear") : "Linear" });
+        paramSelects = sels;
+        paramSelectValues = sels.map(x => x.value);
+        paramSpec.gradientKey = spec.gradient ? "gradient" : "";
+        paramSpec.patternKey = spec.pattern ? "pattern" : "";
         paramDialog.open();
     }
+    // The eye of an effect row: switches that effect on or off
+    function toggleEffect(layer, index) {
+        const items = layer.effects.items, spec = effectSpecs[items[index].kind];
+        if (spec) runCommand("layer.layerStyle." + spec.cmd, { layer: layer.id, enabled: items[index].enabled === false });
+    }
     property bool paramUseFg: false
+    property bool paramUseGradient: false
+    property bool paramUsePattern: false
+    property var paramSelects: []
+    property var paramSelectValues: []
     Component { id: gradientStopComponent; GradientStop {} }
     // BEGIN generated dialogs
     readonly property var dialogSpecs: {"file-new": {"cmd": "file.new", "title": "New Document", "fields": [{"key": "width", "label": "Width (px)", "value": 1920}, {"key": "height", "label": "Height (px)", "value": 1080}], "extra": {}}, "edit-stroke": {"cmd": "edit.stroke", "title": "Stroke the selection", "fields": [{"key": "width", "label": "Width (px)", "value": 3}], "extra": {"color": "$fg"}}, "image-size": {"cmd": "image.imageSize", "title": "Image Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "image-canvas-size": {"cmd": "image.canvasSize", "title": "Canvas Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "layer-style-stroke": {"cmd": "layer.layerStyle.stroke", "title": "Layer Style: Stroke", "fields": [{"key": "size", "label": "Size (px)", "value": 3}], "extra": {"color": "$fg"}}, "select-border": {"cmd": "select.modify.border", "title": "Border Selection", "fields": [{"key": "radius", "label": "Width (px)", "value": 5}], "extra": {}}, "select-smooth": {"cmd": "select.modify.smooth", "title": "Smooth Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-expand": {"cmd": "select.modify.expand", "title": "Expand Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-contract": {"cmd": "select.modify.contract", "title": "Contract Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-feather": {"cmd": "select.modify.feather", "title": "Feather Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-refine-edge": {"cmd": "select.refineEdge", "title": "Refine Edge", "fields": [{"key": "radius", "label": "Radius (px)", "value": 0}, {"key": "smooth", "label": "Smooth", "value": 0}, {"key": "feather", "label": "Feather (px)", "value": 0}, {"key": "contrast", "label": "Contrast (%)", "value": 0}, {"key": "shiftEdge", "label": "Shift edge (%)", "value": 0}], "extra": {}}, "select-color-range": {"cmd": "select.colorRange", "title": "Color Range", "fields": [{"key": "fuzziness", "label": "Fuzziness", "value": 40}], "extra": {"select": "sampledColors", "color": "$fg"}}, "edit-transform-numeric": {"cmd": "edit.transform", "title": "Free Transform", "fields": [{"key": "scaleX", "label": "Scale X (%)", "value": 100}, {"key": "scaleY", "label": "Scale Y (%)", "value": 100}, {"key": "rotate", "label": "Rotate (°)", "value": 0}, {"key": "dx", "label": "Move X (px)", "value": 0}, {"key": "dy", "label": "Move Y (px)", "value": 0}], "extra": {}}, "filter-gaussian-blur": {"cmd": "filter.blur.gaussianBlur", "title": "Gaussian Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-box-blur": {"cmd": "filter.blur.boxBlur", "title": "Box Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-motion-blur": {"cmd": "filter.blur.motionBlur", "title": "Motion Blur", "fields": [{"key": "angle", "label": "Angle (°)", "value": 0}, {"key": "distance", "label": "Distance (px)", "value": 20}], "extra": {}}, "filter-surface-blur": {"cmd": "filter.blur.surfaceBlur", "title": "Surface Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}, {"key": "threshold", "label": "Threshold", "value": 15}], "extra": {}}, "filter-unsharp-mask": {"cmd": "filter.sharpen.unsharpMask", "title": "Unsharp Mask", "fields": [{"key": "amount", "label": "Amount (%)", "value": 80}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "threshold", "label": "Threshold", "value": 0}], "extra": {}}, "filter-smart-sharpen": {"cmd": "filter.sharpen.smartSharpen", "title": "Smart Sharpen", "fields": [{"key": "amount", "label": "Amount (%)", "value": 100}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "reduceNoise", "label": "Reduce noise (%)", "value": 10}], "extra": {}}, "filter-add-noise": {"cmd": "filter.noise.addNoise", "title": "Add Noise", "fields": [{"key": "amount", "label": "Amount (%)", "value": 12.5}], "extra": {}}, "filter-median": {"cmd": "filter.noise.median", "title": "Median", "fields": [{"key": "radius", "label": "Radius (px)", "value": 2}], "extra": {}}, "filter-emboss": {"cmd": "filter.stylize.emboss", "title": "Emboss", "fields": [{"key": "angle", "label": "Angle (°)", "value": 135}, {"key": "height", "label": "Height (px)", "value": 3}, {"key": "amount", "label": "Amount (%)", "value": 100}], "extra": {}}, "filter-high-pass": {"cmd": "filter.other.highPass", "title": "High Pass", "fields": [{"key": "radius", "label": "Radius (px)", "value": 10}], "extra": {}}, "filter-offset": {"cmd": "filter.other.offset", "title": "Offset", "fields": [{"key": "horizontal", "label": "Horizontal (px)", "value": 0}, {"key": "vertical", "label": "Vertical (px)", "value": 0}], "extra": {"undefinedAreas": "wrap"}}}
@@ -667,6 +693,10 @@ ApplicationWindow {
         const spec = dialogSpecs[action];
         paramSpec = spec;
         paramUseFg = false;
+        paramSelects = [];
+        paramSelectValues = [];
+        paramUseGradient = false;
+        paramUsePattern = false;
         paramValues = spec.fields.map(f => String(f.value === "@w" ? docSize.w : f.value === "@h" ? docSize.h : f.value));
         paramDialog.open();
     }
@@ -675,6 +705,9 @@ ApplicationWindow {
         paramSpec.fields.forEach((f, i) => { const v = Number(paramValues[i].replace(",", ".")); if (!isNaN(v)) p[f.key] = v; });
         if (p.color === "$fg") p.color = brushColor;
         if (paramSpec.colorKey && paramUseFg) p[paramSpec.colorKey] = brushColor;
+        paramSelects.forEach((sel, i) => { if (paramSelectValues[i] !== undefined && paramSelectValues[i] !== "") p[sel.key] = paramSelectValues[i]; });
+        if (paramSpec.gradientKey && paramUseGradient) { p.stops = currentGradient.stops.map(st => [st[0], stopColor(st[1])]); delete p.from; delete p.to; }
+        if (paramSpec.patternKey && paramUsePattern && currentPattern !== "") p.pattern = currentPattern;
         runCommand(paramSpec.cmd, p);
     }
     // END generated helpers
@@ -937,6 +970,8 @@ ApplicationWindow {
         "layer-smart-embed-linked": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartObjects.embedAllLinked", {}) },
         "layer-smart-filters-toggle": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartFilter.disableSmartFilters", {}) },
         "layer-smart-filters-clear": { on: () => canvas.loaded, run: () => win.runCommand("layer.smartFilter.clearSmartFilters", {}) },
+        "layer-style-satin": { on: () => canvas.loaded, run: () => win.runCommand("layer.layerStyle.satin", {}) },
+        "layer-style-pattern-overlay": { on: () => canvas.loaded, run: () => win.runCommand("layer.layerStyle.patternOverlay", {}) },
         "layer-group": { on: () => canvas.loaded, run: () => win.runCommand("layer.groupLayers", {}) },
         "layer-merge-down": { on: () => canvas.loaded, run: () => win.runCommand("layer.mergeDown", {}) },
         "layer-merge-visible": { on: () => canvas.loaded, run: () => win.runCommand("layer.mergeVisible", {}) },
@@ -1042,6 +1077,8 @@ ApplicationWindow {
         "text-enter": { on: () => textAt !== null, run: (t) => { textInput.text = t; textInput.accepted(); } },
         "type-style": { on: () => activeLayer !== null && activeLayer.kind === "Type", run: (j) => win.setType(JSON.parse(j)) },
         "effect-edit": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.editEffect(activeLayer, Number(i || 0)) },
+        "effect-toggle": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.toggleEffect(activeLayer, Number(i || 0)) },
+        "effect-delete": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.runCommand("layer.layerStyle.clear", { layer: activeLayer.id, effect: Number(i || 0) }) },
         "effect-set": { on: () => paramSpec !== null && paramDialog.visible, run: (j) => { const o = JSON.parse(j); paramValues = paramSpec.fields.map((f, i) => String(o[f.key] ?? paramValues[i])); paramDialog.accept(); } },
         "paint-target": { on: () => canvas.loaded, run: (t) => win.setPaintTarget(t === "mask" || t === "pixels" ? t : { channel: Number(t) }) },
         "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },
@@ -2045,13 +2082,27 @@ ApplicationWindow {
                                 Rectangle { anchors { fill: parent; leftMargin: FiliTheme.space2 + 2; rightMargin: FiliTheme.space2 + 2 } radius: FiliTheme.radiusControl; color: fxArea.containsMouse ? FiliTheme.surfaceHover : "transparent" }
                                 FiliIcon { x: FiliTheme.margin + (layerEntry.modelData.depth + 1) * FiliTheme.space3 + 18; anchors.verticalCenter: parent.verticalCenter; size: 12; name: "sparkles"; color: FiliTheme.muted }
                                 Text {
-                                    anchors { left: parent.left; leftMargin: FiliTheme.margin + (layerEntry.modelData.depth + 1) * FiliTheme.space3 + 38; right: parent.right; rightMargin: FiliTheme.space3; verticalCenter: parent.verticalCenter }
+                                    anchors { left: parent.left; leftMargin: FiliTheme.margin + (layerEntry.modelData.depth + 1) * FiliTheme.space3 + 38; right: parent.right; rightMargin: FiliTheme.space3 + 56; verticalCenter: parent.verticalCenter }
                                     text: Fili.tr(fxRow.modelData.kind)
                                     elide: Text.ElideRight
                                     font.family: FiliTheme.font; font.pixelSize: FiliTheme.sizeSmall
                                     color: fxRow.modelData.enabled === false ? FiliTheme.muted : FiliTheme.textSecondary
                                 }
-                                MouseArea { id: fxArea; anchors.fill: parent; hoverEnabled: true; onClicked: win.editEffect(layerEntry.modelData, fxRow.index) }
+                                MouseArea { id: fxArea; anchors { fill: parent; rightMargin: 52 } hoverEnabled: true; onClicked: win.editEffect(layerEntry.modelData, fxRow.index) }
+                                Row {
+                                    anchors { right: parent.right; rightMargin: FiliTheme.space3 + 2; verticalCenter: parent.verticalCenter }
+                                    spacing: 6
+                                    Item {
+                                        width: 20; height: 20
+                                        FiliIcon { anchors.centerIn: parent; size: 13; name: fxRow.modelData.enabled === false ? "eye-off" : "eye"; color: FiliTheme.muted }
+                                        MouseArea { anchors.fill: parent; onClicked: win.toggleEffect(layerEntry.modelData, fxRow.index) }
+                                    }
+                                    Item {
+                                        width: 20; height: 20
+                                        FiliIcon { anchors.centerIn: parent; size: 13; name: "trash"; color: FiliTheme.muted }
+                                        MouseArea { anchors.fill: parent; onClicked: win.runCommand("layer.layerStyle.clear", { layer: layerEntry.modelData.id, effect: fxRow.index }) }
+                                    }
+                                }
                             }
                         }
                     }

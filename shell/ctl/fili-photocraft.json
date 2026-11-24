@@ -460,6 +460,14 @@
       "label": "Clear Smart Filters"
     },
     {
+      "name": "layer-style-satin",
+      "label": "Satin"
+    },
+    {
+      "name": "layer-style-pattern-overlay",
+      "label": "Pattern Overlay"
+    },
+    {
       "name": "layer-group",
       "label": "Group Layers"
     },
@@ -884,6 +892,14 @@
     },
     {
       "name": "effect-edit",
+      "args": "[INDEX]"
+    },
+    {
+      "name": "effect-toggle",
+      "args": "[INDEX]"
+    },
+    {
+      "name": "effect-delete",
       "args": "[INDEX]"
     },
     {

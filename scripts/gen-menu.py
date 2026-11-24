@@ -25,6 +25,7 @@ simple=[
  ("layer-smart-reset","Reset Transform","layer.smartObjects.resetTransform","{}",None),("layer-smart-copy","New Smart Object via Copy","layer.smartObjects.newSmartObjectViaCopy","{}",None),
  ("layer-smart-update","Update Modified Content","layer.smartObjects.updateModifiedContent","{}",None),("layer-smart-embed-linked","Embed All Linked","layer.smartObjects.embedAllLinked","{}",None),
  ("layer-smart-filters-toggle","Disable Smart Filters","layer.smartFilter.disableSmartFilters","{}",None),("layer-smart-filters-clear","Clear Smart Filters","layer.smartFilter.clearSmartFilters","{}",None),
+ ("layer-style-satin","Satin","layer.layerStyle.satin","{}",None),("layer-style-pattern-overlay","Pattern Overlay","layer.layerStyle.patternOverlay","{}",None),
  ("layer-group","Group Layers","layer.groupLayers","{}",None),("layer-merge-down","Merge Down","layer.mergeDown","{}",None),("layer-merge-visible","Merge Visible","layer.mergeVisible","{}",None),
  ("layer-flatten","Flatten Image","layer.flattenImage","{}",None),("layer-bring-forward","Bring Forward","layer.arrange.bringForward","{}",None),("layer-send-backward","Send Backward","layer.arrange.sendBackward","{}",None),
  ("layer-bring-to-front","Bring to Front","layer.arrange.bringToFront","{}",None),("layer-send-to-back","Send to Back","layer.arrange.sendToBack","{}",None),("layer-rasterize","Rasterize Layer","layer.rasterize.layer","{}",None),
@@ -113,6 +114,10 @@ q=q.replace('    function setLayer(',qml_specs+'''    // BEGIN generated helpers
         const spec = dialogSpecs[action];
         paramSpec = spec;
         paramUseFg = false;
+        paramSelects = [];
+        paramSelectValues = [];
+        paramUseGradient = false;
+        paramUsePattern = false;
         paramValues = spec.fields.map(f => String(f.value === "@w" ? docSize.w : f.value === "@h" ? docSize.h : f.value));
         paramDialog.open();
     }
@@ -121,6 +126,9 @@ q=q.replace('    function setLayer(',qml_specs+'''    // BEGIN generated helpers
         paramSpec.fields.forEach((f, i) => { const v = Number(paramValues[i].replace(",", ".")); if (!isNaN(v)) p[f.key] = v; });
         if (p.color === "$fg") p.color = brushColor;
         if (paramSpec.colorKey && paramUseFg) p[paramSpec.colorKey] = brushColor;
+        paramSelects.forEach((sel, i) => { if (paramSelectValues[i] !== undefined && paramSelectValues[i] !== "") p[sel.key] = paramSelectValues[i]; });
+        if (paramSpec.gradientKey && paramUseGradient) { p.stops = currentGradient.stops.map(st => [st[0], stopColor(st[1])]); delete p.from; delete p.to; }
+        if (paramSpec.patternKey && paramUsePattern && currentPattern !== "") p.pattern = currentPattern;
         runCommand(paramSpec.cmd, p);
     }
     // END generated helpers
@@ -227,7 +235,7 @@ image={"label":"Image","children":[sub("Mode",["image-mode-rgb","image-mode-gray
 # Layer: keep adjustments, prepend layer commands
 lay=[e for e in menus['Layer']['children'] if e.get('exec') and e['exec'].rsplit(' ',1)[-1] not in gen]
 lay_new=[mk(a) for a in ["layer-new","layer-duplicate","layer-delete","layer-group"]]+[SEP,
-  sub("Layer Style",["layer-style-drop-shadow","layer-style-inner-shadow","layer-style-outer-glow","layer-style-inner-glow","layer-style-bevel-emboss",None,"layer-style-color-overlay","layer-style-gradient-overlay","layer-style-stroke",None,"layer-style-copy","layer-style-paste","layer-style-clear"]),
+  sub("Layer Style",["layer-style-drop-shadow","layer-style-inner-shadow","layer-style-outer-glow","layer-style-inner-glow","layer-style-bevel-emboss",None,"layer-style-color-overlay","layer-style-gradient-overlay","layer-style-pattern-overlay","layer-style-satin","layer-style-stroke",None,"layer-style-copy","layer-style-paste","layer-style-clear"]),
   sub("Layer Mask",["layer-mask-reveal-all","layer-mask-hide-all","layer-mask-reveal-selection","layer-mask-hide-selection",None,"layer-mask-apply","layer-mask-delete"]),
   sub("Smart Objects",["layer-smart-convert","layer-smart-to-layers","layer-smart-rasterize",None,"layer-smart-edit","layer-smart-replace","layer-smart-reset","layer-smart-copy",None,"layer-smart-update","layer-smart-embed-linked","layer-smart-export"]),
   sub("Smart Filter",["layer-smart-filters-toggle","layer-smart-filters-clear"]),

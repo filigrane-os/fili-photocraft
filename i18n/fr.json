@@ -289,5 +289,12 @@
  "Use the foreground color": "Utiliser la couleur de premier plan",
  "Open Recent…": "Ouvrir un fichier récent…",
  "Close Document": "Fermer le document",
- "Quit": "Quitter"
+ "Quit": "Quitter",
+ "Blend mode": "Mode de fusion",
+ "Contour": "Contour",
+ "Satin": "Satin",
+ "Pattern Overlay": "Incrustation motif",
+ "Use the current pattern": "Utiliser le motif courant",
+ "Layer Style: Satin": "Style de calque : Satin",
+ "Layer Style: Pattern Overlay": "Style de calque : Incrustation motif"
 }
