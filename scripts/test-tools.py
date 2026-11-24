@@ -139,6 +139,16 @@ act("raw-accept"); time.sleep(1.0); s = ctl("state"); check("camera raw: OK appl
 act("layer-new"); act("tool-brush"); drag(line()); act("edit-warp"); act("effect-set", json.dumps({"bend": 30})); time.sleep(0.8); s = ctl("state")
 check("warp: the dialog applies a preset warp", s["error"] == "" and "warp" in s["lastStep"].lower(), (s["lastStep"], s["error"]))
 act("layer-smart-convert"); act("layer-stack-mean"); time.sleep(0.5); s = ctl("state"); check("stack modes: a stack mode on a smart object", s["error"] == "", s["error"])
+act("layer-new"); act("tool-brush"); drag(line()); L = line()
+act("edit-puppet-warp"); drag([L[1]]); drag([L[3], (L[3][0] + 25, L[3][1] + 20)])
+s = ctl("state"); check("puppet warp: two clicks make pins", s["puppet"] is not None and len(s["puppet"]) == 2, s["puppet"])
+act("puppet-apply"); time.sleep(1.0); s = ctl("state"); check("puppet warp: Enter applies it", s["error"] == "" and "puppet" in s["lastStep"].lower() and s["puppet"] is None, (s["lastStep"], s["error"]))
+act("edit-perspective-warp"); h = ctl("state")["transform"]
+if h:
+    drag([h[0], (h[0][0] + 15, h[0][1] + 10)]); h2 = ctl("state")["transform"]
+    check("perspective warp: a corner moves alone", abs(h2[1][0] - h[1][0]) < 1 and abs(h2[0][0] - h[0][0] - 15) < 2, (h, h2))
+    act("transform-apply"); time.sleep(1.0); s = ctl("state"); check("perspective warp: applying it", s["error"] == "" and "perspective" in s["lastStep"].lower(), (s["lastStep"], s["error"]))
+else: check("perspective warp: the box shows", False, h)
 act("tool-move"); act("view-transform-controls"); time.sleep(0.3)
 check("show transform controls: the box follows the layer in hand", ctl("state")["transform"] is not None, ctl("state"))
 act("view-transform-controls"); time.sleep(0.3)

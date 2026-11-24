@@ -117,12 +117,17 @@ ApplicationWindow {
     // moves, a drag just outside a corner rotates. Enter applies `edit.transform` with the `quad`, Escape drops the box.
     // xform = { rect: [x0, y0, x1, y1] (the frame in document pixels), quad: [[x, y] x4] (TL, TR, BR, BL), drag: null | { mode, quad, from, ... } }
     property var xform: null
-    function startTransform(onSelection) {
+    // What the command of the box takes: the frame and where its corners go, or (Perspective Warp) a plane from the frame to the corners
+    function xformParams(r, quad, command) {
+        if (command.indexOf("perspectiveWarp") >= 0) return { planes: [{ src: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], dst: quad }] };
+        return { rect: r, quad: quad };
+    }
+    function startTransform(onSelection, perspective) {
         let r = null;
         if (onSelection === true && marquee) r = [marquee.x, marquee.y, marquee.x + marquee.w, marquee.y + marquee.h];
         else if (activeLayer && activeLayer.bounds) { const b = activeLayer.bounds; r = [b[0], b[1], b[0] + b[2], b[1] + b[3]]; }
         if (!r || r[2] <= r[0] || r[3] <= r[1]) return;
-        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null, layer: activeLayer ? activeLayer.id : 0, command: onSelection === true ? "select.transformSelection" : "edit.transform" };
+        xform = { rect: r, quad: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], drag: null, layer: activeLayer ? activeLayer.id : 0, command: onSelection === true ? "select.transformSelection" : perspective === true ? (activeLayer && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined ? "layer.smartObjects.perspectiveWarp" : "edit.perspectiveWarp") : "edit.transform", distort: perspective === true };
     }
     // Move > Show Transform Controls: the box follows the layer in hand while the Move tool is in hand
     property bool showControls: false
@@ -139,7 +144,7 @@ ApplicationWindow {
     function xformApply() {
         if (!xform) return;
         const x = xform; canvas.endPreview(); xform = null;
-        canvas.run(x.command, JSON.stringify({ rect: x.rect, quad: x.quad }));
+        canvas.run(x.command, JSON.stringify(xformParams(x.rect, x.quad, x.command)));
         xformAuto = false;
         syncControls();
     }
@@ -208,12 +213,42 @@ ApplicationWindow {
             const tl = [pivot[0] - U[0] * cu - V[0] * cv, pivot[1] - U[1] * cu - V[1] * cv];
             out = [tl, [tl[0] + U[0], tl[1] + U[1]], [tl[0] + U[0] + V[0], tl[1] + U[1] + V[1]], [tl[0] + V[0], tl[1] + V[1]]];
         }
+        if (xform.distort && typeof dr.mode === "number" && dr.mode < 4) out = q.map((c, k) => k === dr.mode ? p : c);
         xform = Object.assign({}, xform, { quad: out, drag: dr });
-        canvas.preview(xform.command, JSON.stringify({ rect: xform.rect, quad: out }));
+        canvas.preview(xform.command, JSON.stringify(xformParams(xform.rect, out, xform.command)));
     }
     function xformRelease() {
         if (xform && xform.drag) xform = Object.assign({}, xform, { drag: null });
     }
+    // Puppet Warp: click on the layer to pin it, drag a pin to bend the layer around it; Enter applies `edit.puppetWarp`, Escape drops the pins
+    property var puppet: null
+    function startPuppet() {
+        if (!activeLayer || !activeLayer.bounds) return;
+        puppet = { pins: [], drag: -1, layer: activeLayer.id, smart: activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined };
+    }
+    function puppetCancel() { canvas.endPreview(); puppet = null; }
+    function puppetApply() {
+        if (!puppet) return;
+        const pu = puppet; canvas.endPreview(); puppet = null;
+        if (pu.pins.some(p => p.src[0] !== p.dst[0] || p.src[1] !== p.dst[1])) canvas.run(pu.smart ? "layer.smartObjects.puppetWarp" : "edit.puppetWarp", JSON.stringify({ pins: pu.pins.map(p => ({ src: p.src, dst: p.dst })), mode: "normal", layer: pu.layer }));
+    }
+    function puppetPress(e) {
+        const d = JSON.parse(canvas.toDoc(e.x, e.y));
+        let hit = -1, best = 10;
+        puppet.pins.forEach((p, i) => { const q = JSON.parse(canvas.toItem(p.dst[0], p.dst[1])), dist = Math.hypot(q[0] - e.x, q[1] - e.y); if (dist < best) { best = dist; hit = i; } });
+        if (hit >= 0) { puppet = Object.assign({}, puppet, { drag: hit }); return; }
+        const b = activeLayer.bounds;
+        if (d[0] < b[0] || d[1] < b[1] || d[0] > b[0] + b[2] || d[1] > b[1] + b[3]) return;
+        puppet = Object.assign({}, puppet, { pins: puppet.pins.concat([{ src: d, dst: d }]), drag: puppet.pins.length });
+    }
+    function puppetMove(e) {
+        if (puppet.drag < 0) return;
+        const d = JSON.parse(canvas.toDoc(e.x, e.y));
+        const pins = puppet.pins.map((p, i) => i === puppet.drag ? { src: p.src, dst: d } : p);
+        puppet = Object.assign({}, puppet, { pins: pins });
+        if (pins.length >= 1) canvas.preview(puppet.smart ? "layer.smartObjects.puppetWarp" : "edit.puppetWarp", JSON.stringify({ pins: pins.map(p => ({ src: p.src, dst: p.dst })), mode: "normal", layer: puppet.layer }));
+    }
+    function puppetRelease() { if (puppet) puppet = Object.assign({}, puppet, { drag: -1 }); }
     // Pen: clicks add the corners of a path, Enter or a double click (or a click on the first point) closes it into a shape layer
     // Fill and outline of a new shape: the foreground colour fills it, the background colour outlines it
     function shapeParams(p) {
@@ -234,6 +269,7 @@ ApplicationWindow {
     }
     function pointerPress(e) {
                 if (win.xform) { win.xformPress(e); return; }
+                if (win.puppet) { win.puppetPress(e); return; }
                 win.lastPoint = Qt.point(e.x, e.y);
                 if (win.dragTools[win.tool] && e.button === Qt.LeftButton) win.drag = Qt.rect(e.x, e.y, 0, 0);
                 if ((win.tool === "lasso" || win.tool === "gradient" || win.tool === "line") && e.button === Qt.LeftButton) win.lasso = [Qt.point(e.x, e.y)];
@@ -282,6 +318,7 @@ ApplicationWindow {
     }
     function pointerRelease(e) {
                 if (win.xform) { win.xformRelease(); return; }
+                if (win.puppet) { win.puppetRelease(); return; }
                 if (win.drag) {
                     const d = win.drag, a = JSON.parse(canvas.toDoc(d.x, d.y)), b = JSON.parse(canvas.toDoc(d.x + d.width, d.y + d.height));
                     win.drag = null;
@@ -336,6 +373,7 @@ ApplicationWindow {
     }
     function pointerMove(e) {
                 if (win.xform) { if (e.buttons & Qt.LeftButton) win.xformMove(e); return; }
+                if (win.puppet) { if (e.buttons & Qt.LeftButton) win.puppetMove(e); return; }
                 if (win.drag) win.drag = Qt.rect(win.drag.x, win.drag.y, e.x - win.drag.x, e.y - win.drag.y);
                 if (win.lasso.length > 0 && e.buttons & Qt.LeftButton)
                     win.lasso = win.tool === "gradient" || win.tool === "line" ? [win.lasso[0], Qt.point(e.x, e.y)] : win.lasso.concat([Qt.point(e.x, e.y)]);
@@ -1340,6 +1378,10 @@ ApplicationWindow {
         "filter-camera-raw": { on: () => canvas.loaded, run: () => win.openRaw() },
         "raw-set": { on: () => rawDialog.visible, run: (j) => { win.rawValues = Object.assign({}, win.rawValues, JSON.parse(j)); win.rawPreview(); } },
         "raw-accept": { on: () => rawDialog.visible, run: () => rawDialog.accept() },
+        "edit-puppet-warp": { on: () => canvas.loaded && activeLayer !== null && activeLayer.bounds !== undefined, run: () => win.startPuppet() },
+        "edit-perspective-warp": { on: () => canvas.loaded && activeLayer !== null && activeLayer.bounds !== undefined, run: () => win.startTransform(false, true) },
+        "puppet-apply": { on: () => puppet !== null, run: () => win.puppetApply() },
+        "puppet-cancel": { on: () => puppet !== null, run: () => win.puppetCancel() },
         "edit-warp": { on: () => activeLayer !== null, run: () => win.openWarp() },
         "file-batch": { on: () => true, run: () => batchDialog.open() },
         "batch-run": { on: () => true, run: (j) => { const o = JSON.parse(j); Fili.runBatch(o.actions, o.input, o.output, o.format || "", o.quality || 0); } },
@@ -1360,7 +1402,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, puppet: puppet ? puppet.pins.map(p => JSON.parse(canvas.toItem(p.dst[0], p.dst[1]))) : null, exportPresets: exportPresets.map(p => p.name), smartFilters: activeLayer && activeLayer.smartFilters ? activeLayer.smartFilters.length : 0, rulers: showRulers, dirty: activeDocument ? activeDocument.dirty : false, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -1381,6 +1423,8 @@ ApplicationWindow {
     }
 
     Shortcut { sequence: "Return"; enabled: win.xform !== null; onActivated: win.xformApply() }
+    Shortcut { sequence: "Return"; enabled: win.puppet !== null; onActivated: win.puppetApply() }
+    Shortcut { sequence: "Escape"; enabled: win.puppet !== null; onActivated: win.puppetCancel() }
     Shortcut { sequence: "Enter"; enabled: win.xform !== null; onActivated: win.xformApply() }
     Shortcut { sequence: "Escape"; enabled: win.xform !== null; onActivated: win.xformCancel() }
     Shortcut { sequence: "Ctrl+Z"; onActivated: win.runAction("undo") }
@@ -2743,6 +2787,25 @@ ApplicationWindow {
                 c.strokeStyle = FiliTheme.accentColor.toString();
                 c.fillStyle = "#ffffff";
                 win.shapeAnchors.forEach(a => { const q = JSON.parse(canvas.toItem(a.x, a.y)); c.fillRect(q[0] - 3, q[1] - 3, 7, 7); c.strokeRect(q[0] - 3, q[1] - 3, 7, 7); });
+            }
+        }
+        Canvas {
+            id: puppetView
+            anchors.fill: parent
+            visible: win.puppet !== null
+            Connections { target: win; function onPuppetChanged() { puppetView.requestPaint(); } }
+            Connections { target: canvas; function onViewKeyChanged() { puppetView.requestPaint(); } }
+            onVisibleChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d");
+                c.reset();
+                if (!win.puppet) return;
+                win.puppet.pins.forEach(p => {
+                    const a = JSON.parse(canvas.toItem(p.src[0], p.src[1])), b = JSON.parse(canvas.toItem(p.dst[0], p.dst[1]));
+                    c.strokeStyle = FiliTheme.accentColor.toString(); c.lineWidth = 1;
+                    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+                    c.fillStyle = "#ffffff"; c.beginPath(); c.arc(b[0], b[1], 5, 0, 2 * Math.PI); c.fill(); c.stroke();
+                });
             }
         }
         Canvas {

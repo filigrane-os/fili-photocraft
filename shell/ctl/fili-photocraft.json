@@ -1049,6 +1049,20 @@
       "name": "raw-accept"
     },
     {
+      "name": "edit-puppet-warp",
+      "label": "Puppet Warp"
+    },
+    {
+      "name": "edit-perspective-warp",
+      "label": "Perspective Warp"
+    },
+    {
+      "name": "puppet-apply"
+    },
+    {
+      "name": "puppet-cancel"
+    },
+    {
       "name": "edit-warp",
       "label": "Warp…"
     },

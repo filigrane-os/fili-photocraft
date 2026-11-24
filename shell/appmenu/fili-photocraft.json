@@ -160,6 +160,14 @@
           "exec": "fili-photocraft ctl --pid %pid action edit-warp"
         },
         {
+          "label": "Puppet Warp",
+          "exec": "fili-photocraft ctl --pid %pid action edit-puppet-warp"
+        },
+        {
+          "label": "Perspective Warp",
+          "exec": "fili-photocraft ctl --pid %pid action edit-perspective-warp"
+        },
+        {
           "sep": true
         },
         {
@@ -570,6 +578,10 @@
         },
         {
           "sep": true
+        },
+        {
+          "label": "Duplicate Layer to New Document",
+          "exec": "fili-photocraft ctl --pid %pid action layer-duplicate-new"
         },
         {
           "label": "Duplicate Layer to New Document",
