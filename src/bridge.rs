@@ -68,6 +68,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "recentFiles"]
         fn recent_files(self: &Fili) -> QString;
+        // Opens ~/.config/filigrane/fili-photocraft.toml (a commented one is written the first time)
+        #[qinvokable]
+        #[cxx_name = "openSettings"]
+        fn open_settings(self: &Fili);
+        // A plain setting of that file ("" when absent): section, key
+        #[qinvokable]
+        fn setting(self: &Fili, section: &QString, key: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "askLia"]
         fn ask_lia(self: &Fili);
@@ -373,6 +380,25 @@ impl qobject::Fili {
     pub fn recent_files(&self) -> QString {
         let list: Vec<String> = read_recent().into_iter().filter(|p| std::path::Path::new(p).is_file()).collect();
         QString::from(&serde_json::to_string(&list).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn open_settings(&self) {
+        // The file is optional: a first opening writes a commented one so that there is something to edit
+        let file = crate::theme::path();
+        if !file.exists() {
+            if let Some(dir) = file.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(
+                &file,
+                "# PhotoCraft settings (optional). The theme keys live in [theme], see ~/.config/filigrane/theme.toml.\n\n[brush]\n# Starting values of the painting tools\n# size = 24        # pixels, 1 to 200\n# hardness = 80    # percent\n# opacity = 100    # percent\n# flow = 100       # percent\n\n[view]\n# Rulers along the top and the left of the image (View > Rulers)\n# rulers = true\n",
+            );
+        }
+        spawn_quiet(std::process::Command::new("xdg-open").arg(file));
+    }
+
+    pub fn setting(&self, section: &QString, key: &QString) -> QString {
+        QString::from(&crate::theme::setting(&section.to_string(), &key.to_string()))
     }
 
     pub fn open_path(&self, path: &QString) {

@@ -132,6 +132,15 @@ fn parse_value(v: &str) -> Val {
     }
 }
 
+/// A plain setting of fili-photocraft.toml (`[section] key = value`), "" when the file or the key is absent
+pub fn setting(section: &str, key: &str) -> String {
+    let text = std::fs::read_to_string(path()).unwrap_or_default();
+    match parse_sections(&text).get(section).and_then(|s| s.get(key)) {
+        Some(Val::Str(v)) => v.clone(),
+        _ => String::new(),
+    }
+}
+
 fn parse_sections(text: &str) -> Sections {
     let mut out = Sections::new();
     let mut section = String::new();

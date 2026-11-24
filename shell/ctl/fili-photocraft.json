@@ -901,6 +901,15 @@
       "name": "transform-cancel"
     },
     {
+      "name": "view-rulers",
+      "label": "Rulers",
+      "keys": "Ctrl+R"
+    },
+    {
+      "name": "settings",
+      "label": "Settings…"
+    },
+    {
       "name": "open-file",
       "args": "PATH"
     },

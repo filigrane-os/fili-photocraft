@@ -74,8 +74,8 @@ Code:
     then replaces the file, Save a Copy asks for a name), Open Recent (dialog; list kept in `recent.json` of the state folder), drop files on the
     window, Quick Export and Save for Web (format from the extension). Not done: drag and drop of layers between documents, export presets
     (`file.export.presets.*`), `photocraft-cli batch` entry. Note: `file.saveACopy` with overwrite does not clear the dirty dot.
-11. **Settings** (`~/.config/filigrane/fili-photocraft.toml` and a "Settings…" menu entry): default brush, units, rulers, autosave.
-    Only create it when there is a real setting.
+11. **Settings**: done (File > Settings… opens `~/.config/filigrane/fili-photocraft.toml`, a commented one is written the first time; `[brush]` size,
+    hardness, opacity, flow, `[view]` rulers; View > Rulers, Ctrl+R). Units and autosave are not settings yet (no feature behind them).
 12. **Header/footer**: the footer follows `fili-theme footer`; there is no header (the options bar replaces it); decide if the header
     option should show the standard anatomy header.
 13. **Brief for Lia** (`shell/lia/fili-photocraft.md`) and the ctl catalog: add worked examples for the pointer actions and the dialogs.

@@ -152,6 +152,7 @@ s = ctl("state"); check("documents: the same file opens as another tab", s["docu
 act("file-close-document"); time.sleep(0.6); act("file-close-document"); time.sleep(0.6); s = ctl("state")
 check("documents: Close Document closes the tab in hand", s["documents"] == 1 and s["loaded"], (s["documents"], s["loaded"]))
 act("file-save"); time.sleep(0.3)
+act("view-rulers"); s = ctl("state"); check("settings: View > Rulers toggles the rulers", s["rulers"] is False, s["rulers"]); act("view-rulers")
 act("tool-crop"); w0 = ctl("state")["info"]; s = drag(box); check("crop: a drag changes the size", s["info"] != w0, s["info"])
 act("undo"); act("undo")
 

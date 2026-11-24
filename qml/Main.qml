@@ -27,7 +27,18 @@ ApplicationWindow {
 
     // The tool in hand (the tool strip), and the label of what the pointer rests on (FiliToolStrip asks the window to draw it)
     property string tool: "move"
-    Component.onCompleted: refreshRecent()
+    // Starting values from fili-photocraft.toml: [brush] size, hardness, opacity, flow (percent) and [view] rulers
+    function applySettings() {
+        const num = (section, key, lo, hi) => { const v = Number(String(Fili.setting(section, key)).replace(",", ".")); return String(Fili.setting(section, key)) !== "" && !isNaN(v) ? Math.max(lo, Math.min(hi, v)) : null; };
+        const size = num("brush", "size", 1, 200), hard = num("brush", "hardness", 0, 100), op = num("brush", "opacity", 1, 100), flow = num("brush", "flow", 1, 100);
+        if (size !== null) brushSize = size;
+        if (hard !== null) brushHardness = hard / 100;
+        if (op !== null) brushOpacity = op / 100;
+        if (flow !== null) brushFlow = flow / 100;
+        const rulers = String(Fili.setting("view", "rulers"));
+        if (rulers === "true" || rulers === "false") showRulers = rulers === "true";
+    }
+    Component.onCompleted: { refreshRecent(); applySettings(); }
     property int propertiesTab: 0
     property int layersTab: 0
     property int topTab: 0
@@ -993,6 +1004,8 @@ ApplicationWindow {
         "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
+        "view-rulers": { on: () => true, run: () => { win.showRulers = !win.showRulers; } },
+        "settings": { on: () => true, run: () => Fili.openSettings() },
         "open-file": { on: () => true, run: (path) => win.openFile(path) },
         "file-save": { on: () => canvas.loaded, run: () => win.saveDocument() },
         "file-open-recent": { on: () => true, run: () => { win.refreshRecent(); recentDialog.open(); } },
@@ -1014,7 +1027,7 @@ ApplicationWindow {
         return {
             tool: tool, loaded: canvas.loaded, name: canvas.title, info: canvas.info, zoom: canvas.zoom, canUndo: canvas.canUndo, canRedo: canvas.canRedo,
             layers: layerList.length, activeLayer: activeLayer ? activeLayer.name : "", error: canvas.error,
-            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
+            view: { w: canvas.width, h: canvas.height }, transform: xform ? xformHandles() : null, target: paintTarget, quickMask: quickMaskOn, rulers: showRulers, documents: sessionInfo.documents ? sessionInfo.documents.length : 0, activeDocument: sessionInfo.active, ants: selectionEdges.length, effects: activeLayer && activeLayer.effects && activeLayer.effects.items ? activeLayer.effects.items.length : 0, selection: canvas.selection, history: historyState.names, lastStep: historyState.names.length > 0 ? historyState.names[historyState.names.length - 1] : ""
         };
     }
     Connections {
@@ -1040,6 +1053,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Z"; onActivated: win.runAction("undo") }
     Shortcut { sequence: "Ctrl+Shift+Z"; onActivated: win.runAction("redo") }
     Shortcut { sequence: "Ctrl+W"; onActivated: win.runAction(canvas.loaded ? "file-close-document" : "close") }
+    Shortcut { sequence: "Ctrl+R"; onActivated: win.runAction("view-rulers") }
     Shortcut { sequence: "Ctrl+S"; onActivated: win.runAction("file-save") }
     Shortcut { sequence: "Ctrl+Q"; onActivated: win.runAction("close") }
     Shortcut { sequence: "Ctrl+O"; onActivated: win.runAction("open") }
@@ -1212,7 +1226,9 @@ ApplicationWindow {
     }
 
     // The strip of panel icons (PhotoCraft): a click shows the panel, a click on the one in view hides the dock
-    readonly property int rulerSize: 18
+    // Rulers along the top and the left of the image (View > Rulers, `[view] rulers` of fili-photocraft.toml)
+    property bool showRulers: true
+    readonly property int rulerSize: showRulers ? 18 : 0
     property bool dockOpen: true
     // Window > panel: shows the dock with that panel in view
     function openPanel(group, index) {
@@ -2138,7 +2154,7 @@ ApplicationWindow {
             y: modelData ? canvasArea.y - win.rulerSize : canvasArea.y
             width: modelData ? canvasArea.width : win.rulerSize
             height: modelData ? win.rulerSize : canvasArea.height
-            visible: canvas.loaded
+            visible: canvas.loaded && win.showRulers
             Connections { target: canvas; function onViewKeyChanged() { ruler.requestPaint(); } }
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()

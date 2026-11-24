@@ -50,6 +50,13 @@
           "sep": true
         },
         {
+          "label": "Settings…",
+          "exec": "fili-photocraft ctl --pid %pid action settings"
+        },
+        {
+          "sep": true
+        },
+        {
           "label": "Close Document",
           "keys": "Ctrl+W",
           "exec": "fili-photocraft ctl --pid %pid action file-close-document"
@@ -805,6 +812,11 @@
     {
       "label": "View",
       "children": [
+        {
+          "label": "Rulers",
+          "keys": "Ctrl+R",
+          "exec": "fili-photocraft ctl --pid %pid action view-rulers"
+        },
         {
           "label": "Zoom In",
           "keys": "Ctrl+=",
