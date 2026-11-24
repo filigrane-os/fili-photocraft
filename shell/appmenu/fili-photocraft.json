@@ -447,6 +447,22 @@
           "exec": "fili-photocraft ctl --pid %pid action adjust-photo-filter"
         },
         {
+          "label": "Selective Color…",
+          "exec": "fili-photocraft ctl --pid %pid action adjust-selective-color"
+        },
+        {
+          "label": "Channel Mixer…",
+          "exec": "fili-photocraft ctl --pid %pid action adjust-channel-mixer"
+        },
+        {
+          "label": "Gradient Map…",
+          "exec": "fili-photocraft ctl --pid %pid action adjust-gradient-map"
+        },
+        {
+          "label": "Color Lookup…",
+          "exec": "fili-photocraft ctl --pid %pid action adjust-color-lookup"
+        },
+        {
           "label": "New Invert Adjustment",
           "exec": "fili-photocraft ctl --pid %pid action adjust-invert"
         },

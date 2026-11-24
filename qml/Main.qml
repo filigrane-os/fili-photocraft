@@ -444,10 +444,33 @@ ApplicationWindow {
             { key: "cyans", label: "Cyans", min: -200, max: 300 }, { key: "blues", label: "Blues", min: -200, max: 300 }, { key: "magentas", label: "Magentas", min: -200, max: 300 }],
         colorBalance: ["shadows", "midtones", "highlights"].reduce((a, k) => a.concat(["Cyan - Red", "Magenta - Green", "Yellow - Blue"].map((l, i) => ({ key: k, index: i, label: Fili.tr(k[0].toUpperCase() + k.slice(1)) + " · " + l, min: -100, max: 100 }))), [])
     })
-    readonly property var adjustmentSliders: adjustment && !curvesShown ? (adjSchema[adjustment.kind] ?? []) : []
+    // Selective Color works on one range of colours at a time, Channel Mixer on one output channel: the sliders show that row
+    property string selRange: "reds"
+    property string mixOut: "red"
+    readonly property var selRanges: ["reds", "yellows", "greens", "cyans", "blues", "magentas", "whites", "neutrals", "blacks"].map(r => ({ label: Fili.tr(r[0].toUpperCase() + r.slice(1)), value: r }))
+    readonly property var colorLooks: ["warm", "cool", "tealOrange", "bleachBypass", "fadedFilm", "dayForNight", "monoContrast", "crossProcess"].map(r => ({ label: Fili.tr(r), value: r }))
+    readonly property bool mixMono: adjustment !== null && adjustment.kind === "channelMixer" && adjustment.params.monochrome === true
+    readonly property var adjustmentSliders: {
+        if (!adjustment || curvesShown) return [];
+        if (adjustment.kind === "selectiveColor") return ["Cyan", "Magenta", "Yellow", "Black"].map((l, i) => ({ key: selRange, index: i, label: Fili.tr(l), min: -100, max: 100 }));
+        if (adjustment.kind === "channelMixer") {
+            const key = mixMono ? "red" : mixOut;
+            return ["Red", "Green", "Blue", "Constant"].map((l, i) => ({ key: key, writeKey: mixMono ? "gray" : key, index: i, label: Fili.tr(l), min: -200, max: 200 }));
+        }
+        return adjSchema[adjustment.kind] ?? [];
+    }
+    // A kind that has its own controls (sliders, curve, gradient, look): the Properties panel shows them instead of the layer's
+    readonly property bool adjustmentPanel: adjustment !== null && (curvesShown || adjustmentSliders.length > 0 || adjustment.kind === "gradientMap" || adjustment.kind === "colorLookup")
+    function setAdjustment(params) { if (activeLayer) canvas.run("layer.setAdjustment", JSON.stringify(Object.assign({ layer: activeLayer.id }, params))); }
     function adjustmentParams(row, v) {
-        const p = { layer: activeLayer.id };
-        if (row.index !== undefined) { const a = adjustment.params[row.key].slice(); a[row.index] = v; p[row.key] = a; } else p[row.key] = v;
+        const p = { layer: activeLayer.id }, wk = row.writeKey ?? row.key;
+        if (row.index !== undefined) { const a = adjustment.params[row.key].slice(); a[row.index] = v; p[wk] = a; } else p[wk] = v;
+        if (adjustment.kind === "selectiveColor" && row.index !== undefined) {
+            // Selective Color takes the range by name and the four values by ink
+            delete p[wk];
+            p.colors = row.key;
+            p[["cyan", "magenta", "yellow", "black"][row.index]] = v;
+        }
         return JSON.stringify(p);
     }
     // Size of the document in pixels, from its info line "W × H · n layers"
@@ -583,6 +606,7 @@ ApplicationWindow {
         paramDialog.open();
     }
     property bool paramUseFg: false
+    Component { id: gradientStopComponent; GradientStop {} }
     // BEGIN generated dialogs
     readonly property var dialogSpecs: {"file-new": {"cmd": "file.new", "title": "New Document", "fields": [{"key": "width", "label": "Width (px)", "value": 1920}, {"key": "height", "label": "Height (px)", "value": 1080}], "extra": {}}, "edit-stroke": {"cmd": "edit.stroke", "title": "Stroke the selection", "fields": [{"key": "width", "label": "Width (px)", "value": 3}], "extra": {"color": "$fg"}}, "image-size": {"cmd": "image.imageSize", "title": "Image Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "image-canvas-size": {"cmd": "image.canvasSize", "title": "Canvas Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "layer-style-stroke": {"cmd": "layer.layerStyle.stroke", "title": "Layer Style: Stroke", "fields": [{"key": "size", "label": "Size (px)", "value": 3}], "extra": {"color": "$fg"}}, "select-border": {"cmd": "select.modify.border", "title": "Border Selection", "fields": [{"key": "radius", "label": "Width (px)", "value": 5}], "extra": {}}, "select-smooth": {"cmd": "select.modify.smooth", "title": "Smooth Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-expand": {"cmd": "select.modify.expand", "title": "Expand Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-contract": {"cmd": "select.modify.contract", "title": "Contract Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-feather": {"cmd": "select.modify.feather", "title": "Feather Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-refine-edge": {"cmd": "select.refineEdge", "title": "Refine Edge", "fields": [{"key": "radius", "label": "Radius (px)", "value": 0}, {"key": "smooth", "label": "Smooth", "value": 0}, {"key": "feather", "label": "Feather (px)", "value": 0}, {"key": "contrast", "label": "Contrast (%)", "value": 0}, {"key": "shiftEdge", "label": "Shift edge (%)", "value": 0}], "extra": {}}, "select-color-range": {"cmd": "select.colorRange", "title": "Color Range", "fields": [{"key": "fuzziness", "label": "Fuzziness", "value": 40}], "extra": {"select": "sampledColors", "color": "$fg"}}, "edit-transform-numeric": {"cmd": "edit.transform", "title": "Free Transform", "fields": [{"key": "scaleX", "label": "Scale X (%)", "value": 100}, {"key": "scaleY", "label": "Scale Y (%)", "value": 100}, {"key": "rotate", "label": "Rotate (°)", "value": 0}, {"key": "dx", "label": "Move X (px)", "value": 0}, {"key": "dy", "label": "Move Y (px)", "value": 0}], "extra": {}}, "filter-gaussian-blur": {"cmd": "filter.blur.gaussianBlur", "title": "Gaussian Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-box-blur": {"cmd": "filter.blur.boxBlur", "title": "Box Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-motion-blur": {"cmd": "filter.blur.motionBlur", "title": "Motion Blur", "fields": [{"key": "angle", "label": "Angle (°)", "value": 0}, {"key": "distance", "label": "Distance (px)", "value": 20}], "extra": {}}, "filter-surface-blur": {"cmd": "filter.blur.surfaceBlur", "title": "Surface Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}, {"key": "threshold", "label": "Threshold", "value": 15}], "extra": {}}, "filter-unsharp-mask": {"cmd": "filter.sharpen.unsharpMask", "title": "Unsharp Mask", "fields": [{"key": "amount", "label": "Amount (%)", "value": 80}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "threshold", "label": "Threshold", "value": 0}], "extra": {}}, "filter-smart-sharpen": {"cmd": "filter.sharpen.smartSharpen", "title": "Smart Sharpen", "fields": [{"key": "amount", "label": "Amount (%)", "value": 100}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "reduceNoise", "label": "Reduce noise (%)", "value": 10}], "extra": {}}, "filter-add-noise": {"cmd": "filter.noise.addNoise", "title": "Add Noise", "fields": [{"key": "amount", "label": "Amount (%)", "value": 12.5}], "extra": {}}, "filter-median": {"cmd": "filter.noise.median", "title": "Median", "fields": [{"key": "radius", "label": "Radius (px)", "value": 2}], "extra": {}}, "filter-emboss": {"cmd": "filter.stylize.emboss", "title": "Emboss", "fields": [{"key": "angle", "label": "Angle (°)", "value": 135}, {"key": "height", "label": "Height (px)", "value": 3}, {"key": "amount", "label": "Amount (%)", "value": 100}], "extra": {}}, "filter-high-pass": {"cmd": "filter.other.highPass", "title": "High Pass", "fields": [{"key": "radius", "label": "Radius (px)", "value": 10}], "extra": {}}, "filter-offset": {"cmd": "filter.other.offset", "title": "Offset", "fields": [{"key": "horizontal", "label": "Horizontal (px)", "value": 0}, {"key": "vertical", "label": "Vertical (px)", "value": 0}], "extra": {"undefinedAreas": "wrap"}}}
     // END generated dialogs
@@ -845,6 +869,10 @@ ApplicationWindow {
         "adjust-black-white": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.blackWhite", "{}") },
         "adjust-threshold": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.threshold", "{}") },
         "adjust-posterize": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.posterize", "{}") },
+        "adjust-selective-color": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.selectiveColor", "{}") },
+        "adjust-channel-mixer": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.channelMixer", "{}") },
+        "adjust-gradient-map": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.gradientMap", "{}") },
+        "adjust-color-lookup": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.colorLookup", "{}") },
         "adjust-photo-filter": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.photoFilter", "{}") },
         "adjust-invert": { on: () => canvas.loaded, run: () => canvas.run("layer.newAdjustmentLayer.invert", "{}") },
         "view-transform-controls": { on: () => canvas.loaded, run: () => { win.showControls = !win.showControls; } },
@@ -853,6 +881,7 @@ ApplicationWindow {
         "effect-edit": { on: () => activeLayer !== null && activeLayer.effects !== null && activeLayer.effects !== undefined, run: (i) => win.editEffect(activeLayer, Number(i || 0)) },
         "effect-set": { on: () => paramSpec !== null && paramDialog.visible, run: (j) => { const o = JSON.parse(j); paramValues = paramSpec.fields.map((f, i) => String(o[f.key] ?? paramValues[i])); paramDialog.accept(); } },
         "paint-target": { on: () => canvas.loaded, run: (t) => win.setPaintTarget(t === "mask" || t === "pixels" ? t : { channel: Number(t) }) },
+        "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },
         "transform-apply": { on: () => xform !== null, run: () => win.xformApply() },
         "transform-cancel": { on: () => xform !== null, run: () => win.xformCancel() },
         "close": { on: () => true, run: () => Qt.quit() }
@@ -1292,7 +1321,7 @@ ApplicationWindow {
         }
         FiliDockGroup {
             Layout.fillWidth: true
-            Layout.preferredHeight: win.curvesShown || win.adjustmentSliders.length > 3 ? 440 : win.adjustmentSliders.length > 0 ? 320 : win.shapeInfo !== null ? 400 : win.typeInfo !== null ? 460 : 225
+            Layout.preferredHeight: win.curvesShown || win.adjustmentSliders.length > 3 || (win.adjustment !== null && win.adjustment.kind === "gradientMap") ? 440 : win.adjustmentSliders.length > 0 ? 320 : win.shapeInfo !== null ? 400 : win.typeInfo !== null ? 460 : 225
             tabs: [Fili.tr("Properties"), Fili.tr("Adjustments"), Fili.tr("Navigator")]
             currentIndex: win.propertiesTab
             onTabClicked: i => win.propertiesTab = i
@@ -1349,6 +1378,38 @@ ApplicationWindow {
                         }
                     }
                     Column {
+                        visible: win.adjustment !== null && (win.adjustment.kind === "selectiveColor" || win.adjustment.kind === "channelMixer")
+                        width: parent.width
+                        spacing: FiliTheme.space2
+                        FiliSelect {
+                            width: parent.width
+                            visible: win.adjustment !== null && win.adjustment.kind === "selectiveColor"
+                            model: win.selRanges
+                            current: win.selRange
+                            onPicked: v => win.selRange = v
+                        }
+                        FiliSelect {
+                            width: parent.width
+                            visible: win.adjustment !== null && win.adjustment.kind === "selectiveColor"
+                            model: [{ label: Fili.tr("Relative"), value: "relative" }, { label: Fili.tr("Absolute"), value: "absolute" }]
+                            current: win.adjustment && win.adjustment.params.method ? win.adjustment.params.method : "relative"
+                            onPicked: v => win.setAdjustment({ method: v })
+                        }
+                        FiliSelect {
+                            width: parent.width
+                            visible: win.adjustment !== null && win.adjustment.kind === "channelMixer" && !win.mixMono
+                            model: [{ label: Fili.tr("Output channel: Red"), value: "red" }, { label: Fili.tr("Output channel: Green"), value: "green" }, { label: Fili.tr("Output channel: Blue"), value: "blue" }]
+                            current: win.mixOut
+                            onPicked: v => win.mixOut = v
+                        }
+                        FiliCheckBox {
+                            visible: win.adjustment !== null && win.adjustment.kind === "channelMixer"
+                            label: Fili.tr("Monochrome")
+                            checked: win.mixMono
+                            onToggled: win.setAdjustment({ monochrome: !win.mixMono })
+                        }
+                    }
+                    Column {
                         visible: win.adjustmentSliders.length > 0
                         width: parent.width
                         spacing: FiliTheme.space2
@@ -1379,7 +1440,43 @@ ApplicationWindow {
                         }
                     }
                     Column {
-                        visible: win.activeLayer !== null && !win.curvesShown && win.adjustmentSliders.length === 0
+                        visible: win.adjustment !== null && win.adjustment.kind === "gradientMap"
+                        width: parent.width
+                        spacing: FiliTheme.space2
+                        Rectangle {
+                            width: parent.width; height: 22; radius: 3
+                            border { width: 1; color: FiliTheme.border }
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                stops: win.adjustment && win.adjustment.kind === "gradientMap" && win.adjustment.params.stops ? win.adjustment.params.stops.map(s => gradientStopComponent.createObject(null, { position: s[0], color: s[1] })) : []
+                            }
+                        }
+                        Text { width: parent.width; elide: Text.ElideRight; text: Fili.tr("Gradient") + ": " + win.currentGradient.name; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
+                        FiliButton { label: Fili.tr("Use the current gradient"); onClicked: win.setAdjustment({ stops: win.currentGradient.stops.map(s => [s[0], win.stopColor(s[1])]) }) }
+                        FiliCheckBox { label: Fili.tr("Reverse"); checked: win.adjustment !== null && win.adjustment.params.reverse === true; onToggled: win.setAdjustment({ reverse: !checked }) }
+                        FiliCheckBox { label: Fili.tr("Dither"); checked: win.adjustment !== null && win.adjustment.params.dither === true; onToggled: win.setAdjustment({ dither: !checked }) }
+                    }
+                    Column {
+                        visible: win.adjustment !== null && win.adjustment.kind === "colorLookup"
+                        width: parent.width
+                        spacing: FiliTheme.space2
+                        FiliSelect { width: parent.width; model: win.colorLooks; current: ""; placeholder: Fili.tr("Choose a look"); onPicked: v => win.setAdjustment({ lut: v }) }
+                        FiliButton { label: Fili.tr("No look"); onClicked: win.setAdjustment({ lut: "none" }) }
+                        FiliCheckBox { label: Fili.tr("Dither"); checked: win.adjustment !== null && win.adjustment.params.dither === true; onToggled: win.setAdjustment({ dither: !checked }) }
+                    }
+                    Column {
+                        visible: win.adjustment !== null
+                        width: parent.width
+                        spacing: FiliTheme.space2
+                        FiliCheckBox { label: Fili.tr("Adjustment visible"); checked: win.activeLayer !== null && win.activeLayer.visible; onToggled: win.setLayer(win.activeLayer.id, { visible: !checked }) }
+                        FiliCheckBox {
+                            label: Fili.tr("Clip to layer below")
+                            checked: win.activeLayer !== null && win.activeLayer.clipped === true
+                            onToggled: win.runCommand(checked ? "layer.releaseClippingMask" : "layer.createClippingMask", {})
+                        }
+                    }
+                    Column {
+                        visible: win.activeLayer !== null && !win.adjustmentPanel
                         width: parent.width
                         spacing: FiliTheme.space3
                         Row {
@@ -1578,6 +1675,10 @@ ApplicationWindow {
                 FiliSidebarRow { label: Fili.tr("Black & White"); enabled: canvas.loaded; onClicked: win.runAction("adjust-black-white") }
                 FiliSidebarRow { label: Fili.tr("Threshold"); enabled: canvas.loaded; onClicked: win.runAction("adjust-threshold") }
                 FiliSidebarRow { label: Fili.tr("Posterize"); enabled: canvas.loaded; onClicked: win.runAction("adjust-posterize") }
+                FiliSidebarRow { label: Fili.tr("Selective Color"); enabled: canvas.loaded; onClicked: win.runAction("adjust-selective-color") }
+                FiliSidebarRow { label: Fili.tr("Channel Mixer"); enabled: canvas.loaded; onClicked: win.runAction("adjust-channel-mixer") }
+                FiliSidebarRow { label: Fili.tr("Gradient Map"); enabled: canvas.loaded; onClicked: win.runAction("adjust-gradient-map") }
+                FiliSidebarRow { label: Fili.tr("Color Lookup"); enabled: canvas.loaded; onClicked: win.runAction("adjust-color-lookup") }
                 FiliSidebarRow { label: Fili.tr("Photo Filter"); enabled: canvas.loaded; onClicked: win.runAction("adjust-photo-filter") }
             }
             Item {

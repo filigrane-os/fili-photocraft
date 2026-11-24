@@ -63,8 +63,8 @@ Code:
 6. **Masks**: done (mask picture next to the layer's in the list, a click makes the mask the paint target for strokes, bucket and gradient;
    a click on an alpha channel in Channels does the same; `ctl action paint-target`). Needs fili-ui `FiliLayerRow.maskThumbnail`
    (commit on `layer-row`).
-7. **Adjustment layers**: a Properties panel for every kind that only has defaults today (selective color, channel mixer, gradient
-   map, color lookup), clip to layer below, adjustment visible.
+7. **Adjustment layers**: done (Selective Color, Channel Mixer, Gradient Map, Color Lookup have their controls in Properties and in the
+   Adjustments tab/menu; Adjustment visible and Clip to layer below for every adjustment; `ctl action adjustment-set`).
 8. **Smart objects and filters** (`layer.smartObjects.*`, `layer.smartFilter.*`) and Camera RAW-style develop: none of it has an entry.
 9. **Selection**: marching ants (the outline is a plain accent rectangle of the bounding box; the engine gives the mask surface),
    Select and Mask workspace, quick mask painting, save/load selection.

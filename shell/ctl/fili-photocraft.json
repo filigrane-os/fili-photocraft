@@ -784,6 +784,22 @@
       "label": "Posterize"
     },
     {
+      "name": "adjust-selective-color",
+      "label": "Selective Color…"
+    },
+    {
+      "name": "adjust-channel-mixer",
+      "label": "Channel Mixer…"
+    },
+    {
+      "name": "adjust-gradient-map",
+      "label": "Gradient Map…"
+    },
+    {
+      "name": "adjust-color-lookup",
+      "label": "Color Lookup…"
+    },
+    {
       "name": "adjust-photo-filter",
       "label": "Photo Filter"
     },
@@ -814,6 +830,10 @@
     {
       "name": "paint-target",
       "args": "TARGET"
+    },
+    {
+      "name": "adjustment-set",
+      "args": "JSON"
     },
     {
       "name": "transform-apply"
