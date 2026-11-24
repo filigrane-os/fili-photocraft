@@ -11,7 +11,7 @@ qml = (root / "qml/Main.qml").read_text()
 actions = set(re.findall(r'^\s+"([a-z-]+)": \{ on:', qml, re.M))
 shortcuts = set(re.findall(r'Shortcut \{ sequence: "([^"]+)"', qml)) | set(re.findall(r'sequence: "([^"]+)"', qml))
 # Actions without a menu entry: none yet
-without_menu = {"pointer-press", "pointer-move", "pointer-release", "transform-apply", "transform-cancel", "text-enter", "type-style", "effect-edit", "effect-set", "smart-filter-edit", "smart-filter-toggle", "smart-filter-delete", "effect-toggle", "effect-delete", "paint-target", "adjustment-set", "open-file", "pick-color", "save-confirm", "export-preset", "batch-run", "layer-to-document"}  # drive the tools without a mouse (automation, tests); Enter and Escape end the on-screen transform
+without_menu = {"pointer-press", "pointer-move", "pointer-release", "transform-apply", "transform-cancel", "text-enter", "type-style", "effect-edit", "effect-set", "smart-filter-edit", "smart-filter-toggle", "smart-filter-delete", "effect-toggle", "effect-delete", "paint-target", "adjustment-set", "open-file", "pick-color", "save-confirm", "export-preset", "batch-run", "layer-to-document", "select-mask-set", "select-mask-accept"}  # drive the tools without a mouse (automation, tests); Enter and Escape end the on-screen transform
 errors = []
 if not (root / "shell/lia/fili-photocraft.md").is_file():
     errors.append("brief of Lia missing: shell/lia/fili-photocraft.md")

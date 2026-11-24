@@ -635,6 +635,13 @@ ApplicationWindow {
         if (exportFormat === "tif") runCommand("file.saveACopy", { path: path });
         else runCommand("file.export.saveForWebLegacy", { path: path, format: exportFormat === "jpg" ? "jpeg" : exportFormat === "webp" ? "webp" : "png24", quality: exportQuality, percent: exportScale });
     }
+    // Select and Mask: the edge of the selection refined with sliders and a live outline; the result stays the selection or becomes a layer mask
+    property var smValues: ({ radius: 0, smooth: 0, feather: 0, contrast: 0, shiftEdge: 0 })
+    property bool smToMask: false
+    readonly property var smSliders: [{ key: "radius", label: "Radius (px)", min: 0, max: 250 }, { key: "smooth", label: "Smooth", min: 0, max: 100 }, { key: "feather", label: "Feather (px)", min: 0, max: 250 },
+        { key: "contrast", label: "Contrast (%)", min: 0, max: 100 }, { key: "shiftEdge", label: "Shift edge (%)", min: -100, max: 100 }]
+    function openSelectMask() { smValues = { radius: 0, smooth: 0, feather: 0, contrast: 0, shiftEdge: 0 }; smToMask = false; selectMaskDialog.open(); }
+    function smPreview() { canvas.previewSelection("select.refineEdge", JSON.stringify(smValues)); }
     // Layer styles: the parameters of each effect the editor shows. `path` reads the value in the effect data of `layer.layerStyle` (dots go
     // into sub-objects), `scale` turns it into the unit the command takes; `def` is used when the effect does not have it.
     readonly property var effectSpecs: ({
@@ -722,7 +729,7 @@ ApplicationWindow {
     property var paramSelectValues: []
     Component { id: gradientStopComponent; GradientStop {} }
     // BEGIN generated dialogs
-    readonly property var dialogSpecs: {"file-new": {"cmd": "file.new", "title": "New Document", "fields": [{"key": "width", "label": "Width (px)", "value": 1920}, {"key": "height", "label": "Height (px)", "value": 1080}], "extra": {}}, "edit-stroke": {"cmd": "edit.stroke", "title": "Stroke the selection", "fields": [{"key": "width", "label": "Width (px)", "value": 3}], "extra": {"color": "$fg"}}, "image-size": {"cmd": "image.imageSize", "title": "Image Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "image-canvas-size": {"cmd": "image.canvasSize", "title": "Canvas Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "layer-style-stroke": {"cmd": "layer.layerStyle.stroke", "title": "Layer Style: Stroke", "fields": [{"key": "size", "label": "Size (px)", "value": 3}], "extra": {"color": "$fg"}}, "select-border": {"cmd": "select.modify.border", "title": "Border Selection", "fields": [{"key": "radius", "label": "Width (px)", "value": 5}], "extra": {}}, "select-smooth": {"cmd": "select.modify.smooth", "title": "Smooth Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-expand": {"cmd": "select.modify.expand", "title": "Expand Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-contract": {"cmd": "select.modify.contract", "title": "Contract Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-feather": {"cmd": "select.modify.feather", "title": "Feather Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-refine-edge": {"cmd": "select.refineEdge", "title": "Refine Edge", "fields": [{"key": "radius", "label": "Radius (px)", "value": 0}, {"key": "smooth", "label": "Smooth", "value": 0}, {"key": "feather", "label": "Feather (px)", "value": 0}, {"key": "contrast", "label": "Contrast (%)", "value": 0}, {"key": "shiftEdge", "label": "Shift edge (%)", "value": 0}], "extra": {}}, "select-color-range": {"cmd": "select.colorRange", "title": "Color Range", "fields": [{"key": "fuzziness", "label": "Fuzziness", "value": 40}], "extra": {"select": "sampledColors", "color": "$fg"}}, "edit-transform-numeric": {"cmd": "edit.transform", "title": "Free Transform", "fields": [{"key": "scaleX", "label": "Scale X (%)", "value": 100}, {"key": "scaleY", "label": "Scale Y (%)", "value": 100}, {"key": "rotate", "label": "Rotate (°)", "value": 0}, {"key": "dx", "label": "Move X (px)", "value": 0}, {"key": "dy", "label": "Move Y (px)", "value": 0}], "extra": {}}, "filter-gaussian-blur": {"cmd": "filter.blur.gaussianBlur", "title": "Gaussian Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-box-blur": {"cmd": "filter.blur.boxBlur", "title": "Box Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-motion-blur": {"cmd": "filter.blur.motionBlur", "title": "Motion Blur", "fields": [{"key": "angle", "label": "Angle (°)", "value": 0}, {"key": "distance", "label": "Distance (px)", "value": 20}], "extra": {}}, "filter-surface-blur": {"cmd": "filter.blur.surfaceBlur", "title": "Surface Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}, {"key": "threshold", "label": "Threshold", "value": 15}], "extra": {}}, "filter-unsharp-mask": {"cmd": "filter.sharpen.unsharpMask", "title": "Unsharp Mask", "fields": [{"key": "amount", "label": "Amount (%)", "value": 80}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "threshold", "label": "Threshold", "value": 0}], "extra": {}}, "filter-smart-sharpen": {"cmd": "filter.sharpen.smartSharpen", "title": "Smart Sharpen", "fields": [{"key": "amount", "label": "Amount (%)", "value": 100}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "reduceNoise", "label": "Reduce noise (%)", "value": 10}], "extra": {}}, "filter-add-noise": {"cmd": "filter.noise.addNoise", "title": "Add Noise", "fields": [{"key": "amount", "label": "Amount (%)", "value": 12.5}], "extra": {}}, "filter-median": {"cmd": "filter.noise.median", "title": "Median", "fields": [{"key": "radius", "label": "Radius (px)", "value": 2}], "extra": {}}, "filter-emboss": {"cmd": "filter.stylize.emboss", "title": "Emboss", "fields": [{"key": "angle", "label": "Angle (°)", "value": 135}, {"key": "height", "label": "Height (px)", "value": 3}, {"key": "amount", "label": "Amount (%)", "value": 100}], "extra": {}}, "filter-high-pass": {"cmd": "filter.other.highPass", "title": "High Pass", "fields": [{"key": "radius", "label": "Radius (px)", "value": 10}], "extra": {}}, "filter-offset": {"cmd": "filter.other.offset", "title": "Offset", "fields": [{"key": "horizontal", "label": "Horizontal (px)", "value": 0}, {"key": "vertical", "label": "Vertical (px)", "value": 0}], "extra": {"undefinedAreas": "wrap"}}}
+    readonly property var dialogSpecs: {"file-new": {"cmd": "file.new", "title": "New Document", "fields": [{"key": "width", "label": "Width (px)", "value": 1920}, {"key": "height", "label": "Height (px)", "value": 1080}], "extra": {}}, "edit-stroke": {"cmd": "edit.stroke", "title": "Stroke the selection", "fields": [{"key": "width", "label": "Width (px)", "value": 3}], "extra": {"color": "$fg"}}, "image-size": {"cmd": "image.imageSize", "title": "Image Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "image-canvas-size": {"cmd": "image.canvasSize", "title": "Canvas Size", "fields": [{"key": "width", "label": "Width (px)", "value": "@w"}, {"key": "height", "label": "Height (px)", "value": "@h"}], "extra": {}}, "layer-style-stroke": {"cmd": "layer.layerStyle.stroke", "title": "Layer Style: Stroke", "fields": [{"key": "size", "label": "Size (px)", "value": 3}], "extra": {"color": "$fg"}}, "select-border": {"cmd": "select.modify.border", "title": "Border Selection", "fields": [{"key": "radius", "label": "Width (px)", "value": 5}], "extra": {}}, "select-smooth": {"cmd": "select.modify.smooth", "title": "Smooth Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-expand": {"cmd": "select.modify.expand", "title": "Expand Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-contract": {"cmd": "select.modify.contract", "title": "Contract Selection", "fields": [{"key": "radius", "label": "By (px)", "value": 5}], "extra": {}}, "select-feather": {"cmd": "select.modify.feather", "title": "Feather Selection", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "select-color-range": {"cmd": "select.colorRange", "title": "Color Range", "fields": [{"key": "fuzziness", "label": "Fuzziness", "value": 40}], "extra": {"select": "sampledColors", "color": "$fg"}}, "edit-transform-numeric": {"cmd": "edit.transform", "title": "Free Transform", "fields": [{"key": "scaleX", "label": "Scale X (%)", "value": 100}, {"key": "scaleY", "label": "Scale Y (%)", "value": 100}, {"key": "rotate", "label": "Rotate (°)", "value": 0}, {"key": "dx", "label": "Move X (px)", "value": 0}, {"key": "dy", "label": "Move Y (px)", "value": 0}], "extra": {}}, "filter-gaussian-blur": {"cmd": "filter.blur.gaussianBlur", "title": "Gaussian Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-box-blur": {"cmd": "filter.blur.boxBlur", "title": "Box Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}], "extra": {}}, "filter-motion-blur": {"cmd": "filter.blur.motionBlur", "title": "Motion Blur", "fields": [{"key": "angle", "label": "Angle (°)", "value": 0}, {"key": "distance", "label": "Distance (px)", "value": 20}], "extra": {}}, "filter-surface-blur": {"cmd": "filter.blur.surfaceBlur", "title": "Surface Blur", "fields": [{"key": "radius", "label": "Radius (px)", "value": 5}, {"key": "threshold", "label": "Threshold", "value": 15}], "extra": {}}, "filter-unsharp-mask": {"cmd": "filter.sharpen.unsharpMask", "title": "Unsharp Mask", "fields": [{"key": "amount", "label": "Amount (%)", "value": 80}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "threshold", "label": "Threshold", "value": 0}], "extra": {}}, "filter-smart-sharpen": {"cmd": "filter.sharpen.smartSharpen", "title": "Smart Sharpen", "fields": [{"key": "amount", "label": "Amount (%)", "value": 100}, {"key": "radius", "label": "Radius (px)", "value": 1}, {"key": "reduceNoise", "label": "Reduce noise (%)", "value": 10}], "extra": {}}, "filter-add-noise": {"cmd": "filter.noise.addNoise", "title": "Add Noise", "fields": [{"key": "amount", "label": "Amount (%)", "value": 12.5}], "extra": {}}, "filter-median": {"cmd": "filter.noise.median", "title": "Median", "fields": [{"key": "radius", "label": "Radius (px)", "value": 2}], "extra": {}}, "filter-emboss": {"cmd": "filter.stylize.emboss", "title": "Emboss", "fields": [{"key": "angle", "label": "Angle (°)", "value": 135}, {"key": "height", "label": "Height (px)", "value": 3}, {"key": "amount", "label": "Amount (%)", "value": 100}], "extra": {}}, "filter-high-pass": {"cmd": "filter.other.highPass", "title": "High Pass", "fields": [{"key": "radius", "label": "Radius (px)", "value": 10}], "extra": {}}, "filter-offset": {"cmd": "filter.other.offset", "title": "Offset", "fields": [{"key": "horizontal", "label": "Horizontal (px)", "value": 0}, {"key": "vertical", "label": "Vertical (px)", "value": 0}], "extra": {"undefinedAreas": "wrap"}}}
     // END generated dialogs
     // BEGIN generated helpers
     function runCommand(cmd, params) { canvas.run(cmd, JSON.stringify(params)); }
@@ -798,6 +805,34 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+    }
+    FiliDialog {
+        id: selectMaskDialog
+        title: Fili.tr("Select and Mask")
+        confirmLabel: Fili.tr("OK")
+        cardWidth: 380
+        onAccepted: {
+            canvas.endPreview();
+            win.runCommand("select.refineEdge", win.smValues);
+            if (win.smToMask) win.runCommand("layer.layerMask.revealSelection", {});
+        }
+        onRejected: canvas.endPreview()
+        Column {
+            width: parent ? parent.width : 340
+            spacing: FiliTheme.space2
+            Repeater {
+                model: win.smSliders
+                PropSlider {
+                    required property var modelData
+                    label: Fili.tr(modelData.label)
+                    from: modelData.min
+                    to: modelData.max
+                    current: win.smValues[modelData.key]
+                    onCommitted: n => { const v = Object.assign({}, win.smValues); v[modelData.key] = n; win.smValues = v; win.smPreview(); }
+                }
+            }
+            FiliCheckBox { label: Fili.tr("Output to a layer mask"); checked: win.smToMask; onToggled: win.smToMask = !win.smToMask }
         }
     }
     FiliDialog {
@@ -1059,6 +1094,7 @@ ApplicationWindow {
         "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },
         "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },
         "select-quick-mask": { on: () => canvas.loaded, run: () => win.toggleQuickMask() },
+        "select-refine-edge": { on: () => canvas.loaded && win.marquee !== null, run: () => win.openSelectMask() },
         "select-transform": { on: () => canvas.loaded && win.marquee !== null, run: () => win.startTransform(true) },
         "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },
         "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },
@@ -1163,7 +1199,6 @@ ApplicationWindow {
         "select-expand": { on: () => canvas.loaded, run: () => win.openParams("select-expand") },
         "select-contract": { on: () => canvas.loaded, run: () => win.openParams("select-contract") },
         "select-feather": { on: () => canvas.loaded, run: () => win.openParams("select-feather") },
-        "select-refine-edge": { on: () => canvas.loaded, run: () => win.openParams("select-refine-edge") },
         "select-color-range": { on: () => canvas.loaded, run: () => win.openParams("select-color-range") },
         "edit-transform-numeric": { on: () => canvas.loaded, run: () => win.openParams("edit-transform-numeric") },
         "filter-gaussian-blur": { on: () => canvas.loaded, run: () => win.openParams("filter-gaussian-blur") },
@@ -1212,6 +1247,8 @@ ApplicationWindow {
         "smart-filter-edit": { on: () => activeLayer !== null && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined && activeLayer.smartFilters.length > 0, run: (i) => win.editSmartFilter(activeLayer, Number(i || 0)) },
         "smart-filter-toggle": { on: () => activeLayer !== null && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined && activeLayer.smartFilters.length > 0, run: (i) => win.runCommand("layer.smartFilter.setVisible", { layer: activeLayer.id, index: Number(i || 0) }) },
         "smart-filter-delete": { on: () => activeLayer !== null && activeLayer.smartFilters !== null && activeLayer.smartFilters !== undefined && activeLayer.smartFilters.length > 0, run: (i) => win.runCommand("layer.smartFilter.delete", { layer: activeLayer.id, index: Number(i || 0) }) },
+        "select-mask-set": { on: () => selectMaskDialog.visible, run: (j) => { win.smValues = Object.assign({}, win.smValues, JSON.parse(j)); win.smPreview(); } },
+        "select-mask-accept": { on: () => selectMaskDialog.visible, run: () => selectMaskDialog.accept() },
         "effect-set": { on: () => paramSpec !== null && paramDialog.visible, run: (j) => { const o = JSON.parse(j); paramValues = paramSpec.fields.map((f, i) => String(o[f.key] ?? paramValues[i])); paramDialog.accept(); } },
         "paint-target": { on: () => canvas.loaded, run: (t) => win.setPaintTarget(t === "mask" || t === "pixels" ? t : { channel: Number(t) }) },
         "adjustment-set": { on: () => adjustment !== null, run: (j) => win.setAdjustment(JSON.parse(j)) },

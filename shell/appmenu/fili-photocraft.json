@@ -515,6 +515,10 @@
           "sep": true
         },
         {
+          "label": "Duplicate Layer to New Document",
+          "exec": "fili-photocraft ctl --pid %pid action layer-duplicate-new"
+        },
+        {
           "label": "Show or Hide Layer",
           "exec": "fili-photocraft ctl --pid %pid action toggle-layer"
         },
@@ -681,7 +685,7 @@
           "exec": "fili-photocraft ctl --pid %pid action select-similar"
         },
         {
-          "label": "Refine Edge…",
+          "label": "Select and Mask…",
           "exec": "fili-photocraft ctl --pid %pid action select-refine-edge"
         },
         {

@@ -289,6 +289,10 @@
       "keys": "Q"
     },
     {
+      "name": "select-refine-edge",
+      "label": "Select and Mask…"
+    },
+    {
       "name": "select-transform",
       "label": "Transform Selection"
     },
@@ -716,10 +720,6 @@
       "label": "Feather…"
     },
     {
-      "name": "select-refine-edge",
-      "label": "Refine Edge…"
-    },
-    {
       "name": "select-color-range",
       "label": "Color Range…"
     },
@@ -913,6 +913,13 @@
     {
       "name": "smart-filter-delete",
       "args": "[INDEX]"
+    },
+    {
+      "name": "select-mask-set",
+      "args": "JSON"
+    },
+    {
+      "name": "select-mask-accept"
     },
     {
       "name": "effect-set",

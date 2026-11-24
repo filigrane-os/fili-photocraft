@@ -64,7 +64,6 @@ dialogs=[
  ("select-expand","Expand…","select.modify.expand","Expand Selection",[f("radius","By (px)",5)],{},None),
  ("select-contract","Contract…","select.modify.contract","Contract Selection",[f("radius","By (px)",5)],{},None),
  ("select-feather","Feather…","select.modify.feather","Feather Selection",[f("radius","Radius (px)",5)],{},None),
- ("select-refine-edge","Refine Edge…","select.refineEdge","Refine Edge",[f("radius","Radius (px)",0),f("smooth","Smooth",0),f("feather","Feather (px)",0),f("contrast","Contrast (%)",0),f("shiftEdge","Shift edge (%)",0)],{},None),
  ("select-color-range","Color Range…","select.colorRange","Color Range",[f("fuzziness","Fuzziness",40)],{"select":"sampledColors","color":"$fg"},None),
  ("edit-transform-numeric","Transform…","edit.transform","Free Transform",[f("scaleX","Scale X (%)",100),f("scaleY","Scale Y (%)",100),f("rotate","Rotate (°)",0),f("dx","Move X (px)",0),f("dy","Move Y (px)",0)],{},None),
  ("filter-gaussian-blur","Gaussian Blur…","filter.blur.gaussianBlur","Gaussian Blur",[f("radius","Radius (px)",5)],{},None),
@@ -88,6 +87,7 @@ acts+='        "save-copy": { on: () => canvas.loaded, run: () => saveDialog.ope
 acts+='        "export-layers": { on: () => canvas.loaded, run: () => exportLayersDialog.open() },\n'
 acts+='        "edit-free-transform": { on: () => canvas.loaded, run: () => win.startTransform() },\n'
 acts+='        "select-quick-mask": { on: () => canvas.loaded, run: () => win.toggleQuickMask() },\n'
+acts+='        "select-refine-edge": { on: () => canvas.loaded && win.marquee !== null, run: () => win.openSelectMask() },\n'
 acts+='        "select-transform": { on: () => canvas.loaded && win.marquee !== null, run: () => win.startTransform(true) },\n'
 acts+='        "layer-smart-replace": { on: () => canvas.loaded, run: () => replaceContentsDialog.open() },\n'
 acts+='        "layer-smart-export": { on: () => canvas.loaded, run: () => exportContentsDialog.open() },\n'
@@ -195,9 +195,9 @@ open(root+'qml/Main.qml','w').write(q)
 # ---------- ctl + menu
 cp=root+'shell/ctl/fili-photocraft.json'
 c=json.load(open(cp))
-gen=set(["save-copy","export-layers","edit-free-transform","layer-smart-replace","layer-smart-export","select-quick-mask","select-transform"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
+gen=set(["save-copy","export-layers","edit-free-transform","layer-smart-replace","layer-smart-export","select-quick-mask","select-transform","select-refine-edge"]+[a for a,*_ in simple]+[a for a,*_ in dialogs])
 c['actions']=[a for a in c['actions'] if a['name'] not in gen]
-new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"},{"name":"select-quick-mask","label":"Edit in Quick Mask Mode","keys":"Q"},{"name":"select-transform","label":"Transform Selection"},{"name":"layer-smart-replace","label":"Replace Contents","args":"[PATH]"},{"name":"layer-smart-export","label":"Export Contents","args":"[PATH]"}]
+new=[{"name":"save-copy","label":"Save a Copy…","keys":savekey,"args":"[PATH]"},{"name":"export-layers","label":"Export Layers to Files"},{"name":"edit-free-transform","label":"Free Transform","keys":"Ctrl+T"},{"name":"select-quick-mask","label":"Edit in Quick Mask Mode","keys":"Q"},{"name":"select-transform","label":"Transform Selection"},{"name":"select-refine-edge","label":"Select and Mask"},{"name":"layer-smart-replace","label":"Replace Contents","args":"[PATH]"},{"name":"layer-smart-export","label":"Export Contents","args":"[PATH]"}]
 lab={}
 for a,l,cmd,p,k in simple: new.append({k2:v for k2,v in {"name":a,"label":l,"keys":k}.items() if v}); lab[a]=(l,k)
 for a,l,cmd,t,fl,ex,k in dialogs: new.append({k2:v for k2,v in {"name":a,"label":l.rstrip("…"),"keys":k}.items() if v}); lab[a]=(l,k)
@@ -206,6 +206,7 @@ lab["export-layers"]=("Export Layers to Files…",None)
 lab["edit-free-transform"]=("Free Transform","Ctrl+T")
 lab["select-quick-mask"]=("Edit in Quick Mask Mode","Q")
 lab["select-transform"]=("Transform Selection",None)
+lab["select-refine-edge"]=("Select and Mask…",None)
 # Hand-written actions of the File menu (their code is in Main.qml, outside the generated blocks)
 for a_,l_,k_ in [("file-open-recent","Open Recent…",None),("file-save","Save","Ctrl+S"),("file-export-as","Export As…",None),("file-batch","Batch…",None),("layer-duplicate-new","Duplicate Layer to New Document",None),("file-quick-export","Quick Export…",None),("file-save-web","Save for Web…",None),("settings","Settings…",None),("file-close-document","Close Document","Ctrl+W")]:
     lab[a_]=(l_,k_)

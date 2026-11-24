@@ -130,6 +130,10 @@ pub mod qobject {
         #[qinvokable]
         fn run(self: Pin<&mut PhotoCanvas>, id: &QString, params: &QString);
         // Writes the document over its own file and marks it as saved
+        // Like `preview`, for a command that changes the selection: the outline of the selection follows
+        #[qinvokable]
+        #[cxx_name = "previewSelection"]
+        fn preview_selection(self: Pin<&mut PhotoCanvas>, id: &QString, params: &QString);
         #[qinvokable]
         #[cxx_name = "saveInPlace"]
         fn save_in_place(self: Pin<&mut PhotoCanvas>, path: &QString);
@@ -490,6 +494,7 @@ pub struct PhotoCanvasRust {
     // What the last request asked for: a repaint that changes nothing composites nothing
     last_request: Option<(u64, (i32, i32, i32, i32), u32, u32)>,
     previewing: bool,
+    preview_selects: bool,
     // The rows of the layers list without their pictures, the picture files made so far (layer id → URL) and which run made them
     rows: serde_json::Value,
     thumbs: std::collections::HashMap<u64, String>,
@@ -697,8 +702,31 @@ impl qobject::PhotoCanvas {
 
     pub fn end_preview(mut self: Pin<&mut Self>) {
         if self.as_mut().drop_preview() {
-            self.sync_revision();
+            self.as_mut().sync_revision();
+            if self.preview_selects {
+                self.as_mut().rust_mut().preview_selects = false;
+                self.publish_selection();
+            }
         }
+    }
+
+    pub fn preview_selection(mut self: Pin<&mut Self>, id: &QString, params: &QString) {
+        self.as_mut().preview(id, params);
+        if self.previewing {
+            self.as_mut().rust_mut().preview_selects = true;
+            self.publish_selection();
+        }
+    }
+
+    /// The bounds and the edges of the selection as they are now
+    fn publish_selection(mut self: Pin<&mut Self>) {
+        let bounds = self.doc.selection_bounds();
+        {
+            let mut r = self.as_mut().rust_mut();
+            r.selection = QString::from(&bounds.map(|b| format!("{b:?}")).unwrap_or_default());
+            r.selection_outline = QString::from(&if bounds.is_some() { serde_json::to_string(&r.doc.selection_outline()).unwrap_or_default() } else { String::new() });
+        }
+        self.as_mut().changed();
     }
 
     /// Undoes the preview in progress, if any
