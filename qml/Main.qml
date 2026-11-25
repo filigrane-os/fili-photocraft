@@ -960,7 +960,7 @@ ApplicationWindow {
                     current: win.rawHsl
                     onPicked: v => win.rawHsl = v
                 }
-                FiliButton { label: Fili.tr("Reset"); onClicked: { win.rawValues = {}; win.rawPreview(); } }
+                FiliIconButton { name: "reset"; tip: Fili.tr("Reset"); onClicked: { win.rawValues = {}; win.rawPreview(); } }
             }
             FiliCurveEditor {
                 id: rawCurve
@@ -1588,8 +1588,8 @@ ApplicationWindow {
             visible: win.tool === "text"
             spacing: FiliTheme.space3
             FiliSelect { anchors.verticalCenter: parent.verticalCenter; width: 170; model: win.fontFamilies; current: win.textFont; onPicked: v => win.textFont = v }
-            FiliCheckBox { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Bold"); checked: win.textBold; onToggled: win.textBold = !win.textBold }
-            FiliCheckBox { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Italic"); checked: win.textItalic; onToggled: win.textItalic = !win.textItalic }
+            FiliIconButton { anchors.verticalCenter: parent.verticalCenter; name: "bold"; tip: Fili.tr("Bold"); toggled: win.textBold; onClicked: win.textBold = !win.textBold }
+            FiliIconButton { anchors.verticalCenter: parent.verticalCenter; name: "italic"; tip: Fili.tr("Italic"); toggled: win.textItalic; onClicked: win.textItalic = !win.textItalic }
             Text { anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Size") + " " + win.textSize + " pt"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.text }
             FiliSlider { width: 160; anchors.verticalCenter: parent.verticalCenter; value: (win.textSize - 6) / 294; onMoved: v => win.textSize = Math.round(6 + v * 294) }
             Repeater {
@@ -1616,8 +1616,8 @@ ApplicationWindow {
         Row {
             visible: win.shapeTool || win.tool === "pen"
             spacing: FiliTheme.space3
-            FiliCheckBox { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Fill"); checked: win.shapeFill; onToggled: win.shapeFill = !win.shapeFill }
-            FiliCheckBox { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Stroke"); checked: win.shapeStroke; onToggled: win.shapeStroke = !win.shapeStroke }
+            FiliIconButton { anchors.verticalCenter: parent.verticalCenter; name: "square"; filled: true; tip: Fili.tr("Fill"); toggled: win.shapeFill; onClicked: win.shapeFill = !win.shapeFill }
+            FiliIconButton { anchors.verticalCenter: parent.verticalCenter; name: "square"; tip: Fili.tr("Stroke"); toggled: win.shapeStroke; onClicked: win.shapeStroke = !win.shapeStroke }
             FiliSlider { width: 80; anchors.verticalCenter: parent.verticalCenter; value: (win.shapeStrokeWidth - 1) / 49; onMoved: v => win.shapeStrokeWidth = Math.round(1 + v * 49) }
             Text { anchors.verticalCenter: parent.verticalCenter; text: win.shapeStrokeWidth + " px"; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
             Text { anchors.verticalCenter: parent.verticalCenter; text: Fili.tr("Colour of the fill"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
@@ -1827,7 +1827,7 @@ ApplicationWindow {
                         Rectangle { width: 28; height: 28; radius: 3; color: win.brushColor; border { width: 1; color: FiliTheme.border } }
                         Rectangle { width: 28; height: 28; radius: 3; color: win.bgColor; border { width: 1; color: FiliTheme.border } }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: win.brushColor; font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; color: FiliTheme.textSecondary }
-                        FiliButton { anchors.verticalCenter: parent.verticalCenter; label: Fili.tr("Swap"); onClicked: { const c = win.brushColor; win.brushColor = win.bgColor; win.bgColor = c; } }
+                        FiliIconButton { anchors.verticalCenter: parent.verticalCenter; name: "swap"; tip: Fili.tr("Swap"); hint: "X"; onClicked: { const c = win.brushColor; win.brushColor = win.bgColor; win.bgColor = c; } }
                     }
                 }
                 FiliScrollBar { flick: colorView; anchors { top: parent.top; bottom: parent.bottom; right: parent.right } }
@@ -2210,11 +2210,11 @@ ApplicationWindow {
                             }
                             Flow {
                                 width: parent.width
-                                spacing: FiliTheme.space3
-                                FiliCheckBox { label: Fili.tr("Bold"); checked: win.typeStyle !== null && win.typeStyle.weight >= 600; onToggled: win.setType({ weight: checked ? 400 : 700 }) }
-                                FiliCheckBox { label: Fili.tr("Italic"); checked: win.typeStyle !== null && win.typeStyle.italic; onToggled: win.setType({ italic: !checked }) }
-                                FiliCheckBox { label: Fili.tr("Underline"); checked: win.typeStyle !== null && win.typeStyle.underline; onToggled: win.setType({ underline: !checked }) }
-                                FiliCheckBox { label: Fili.tr("Strikethrough"); checked: win.typeStyle !== null && win.typeStyle.strikethrough; onToggled: win.setType({ strikethrough: !checked }) }
+                                spacing: FiliTheme.space1
+                                FiliIconButton { name: "bold"; tip: Fili.tr("Bold"); toggled: win.typeStyle !== null && win.typeStyle.weight >= 600; onClicked: win.setType({ weight: toggled ? 400 : 700 }) }
+                                FiliIconButton { name: "italic"; tip: Fili.tr("Italic"); toggled: win.typeStyle !== null && win.typeStyle.italic; onClicked: win.setType({ italic: !toggled }) }
+                                FiliIconButton { name: "underline"; tip: Fili.tr("Underline"); toggled: win.typeStyle !== null && win.typeStyle.underline; onClicked: win.setType({ underline: !toggled }) }
+                                FiliIconButton { name: "strikethrough"; tip: Fili.tr("Strikethrough"); toggled: win.typeStyle !== null && win.typeStyle.strikethrough; onClicked: win.setType({ strikethrough: !toggled }) }
                             }
                             Row {
                                 spacing: FiliTheme.space2
@@ -2224,11 +2224,18 @@ ApplicationWindow {
                                 FiliButton { label: Fili.tr("Foreground"); onClicked: win.setType({ color: win.brushColor }) }
                             }
                             Text { text: Fili.tr("Paragraph"); font.family: FiliTheme.font; font.pixelSize: FiliTheme.size; font.weight: Font.DemiBold; color: FiliTheme.text }
-                            FiliSelect {
-                                width: parent.width
-                                model: [{ label: Fili.tr("Left"), value: "left" }, { label: Fili.tr("Center"), value: "center" }, { label: Fili.tr("Right"), value: "right" }, { label: Fili.tr("Justify"), value: "justify" }]
-                                current: win.typePara ? String(win.typePara.align).toLowerCase() : "left"
-                                onPicked: v => win.setType({ align: v })
+                            Row {
+                                spacing: FiliTheme.space1
+                                Repeater {
+                                    model: [{ n: "left", t: Fili.tr("Left") }, { n: "center", t: Fili.tr("Center") }, { n: "right", t: Fili.tr("Right") }, { n: "justify", t: Fili.tr("Justify") }]
+                                    FiliIconButton {
+                                        required property var modelData
+                                        name: "align-" + modelData.n
+                                        tip: modelData.t
+                                        toggled: (win.typePara ? String(win.typePara.align).toLowerCase() : "left") === modelData.n
+                                        onClicked: win.setType({ align: modelData.n })
+                                    }
+                                }
                             }
                             PropSlider { label: Fili.tr("Space before"); from: 0; to: 100; unit: " pt"; current: win.typePara ? win.typePara.space_before_pt : 0; onCommitted: n => win.setType({ spaceBefore: n }) }
                             PropSlider { label: Fili.tr("Space after"); from: 0; to: 100; unit: " pt"; current: win.typePara ? win.typePara.space_after_pt : 0; onCommitted: n => win.setType({ spaceAfter: n }) }
