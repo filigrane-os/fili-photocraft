@@ -631,7 +631,7 @@ ApplicationWindow {
     // The blend modes of the layer menu, in Photoshop order (the engine reads the labels)
     readonly property var blendModes: ["Normal", "Dissolve", "Darken", "Multiply", "Color Burn", "Linear Burn", "Darker Color", "Lighten", "Screen", "Color Dodge", "Linear Dodge (Add)", "Lighter Color", "Overlay", "Soft Light", "Hard Light", "Vivid Light", "Linear Light", "Pin Light", "Hard Mix", "Difference", "Exclusion", "Subtract", "Divide", "Hue", "Saturation", "Color", "Luminosity"].map(n => ({ label: Fili.tr(n), value: n }))
     // The open documents (tabs): the engine's `session.inspect`, re-read whenever the document list or a revision changes
-    readonly property var sessionInfo: { canvas.layers; try { return JSON.parse(canvas.ask("session.inspect", "{}")); } catch (e) { return { active: 0, documents: [] }; } }
+    readonly property var sessionInfo: { canvas.layers; try { return JSON.parse(canvas.ask("session.inspect", "{}")) || { active: 0, documents: [] }; } catch (e) { return { active: 0, documents: [] }; } }
     readonly property var activeDocument: sessionInfo.documents && sessionInfo.documents.length > sessionInfo.active ? sessionInfo.documents[sessionInfo.active] : null
     property var recentFiles: []
     function refreshRecent() { try { recentFiles = JSON.parse(Fili.recentFiles()); } catch (e) { recentFiles = []; } }
