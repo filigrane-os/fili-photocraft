@@ -1,5 +1,7 @@
 # fili-photocraft
 
+<p align="center"><img src="docs/screenshot.png" alt="fili-photocraft: a picture open with its layers" width="820"></p>
+
 The image editor of Filigrane: a Qt Quick window (the `Fili.UI` kit) on the [PhotoCraft](https://github.com/storytold/photocraft)
 engine. The layout is PhotoCraft's (options bar, tools, document tab, panels, status bar); the menu lives in the fili-bar.
 
