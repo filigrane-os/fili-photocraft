@@ -10,6 +10,11 @@ gradient, paint bucket, pen, direct selection, text, shapes, eraser, blur, sharp
 tool in hand goes to the next of its group). Menus: File (New, Open, Open Recent, Save, Save a Copy, Quick Export, Save for Web), Edit (clipboard, fills, stroke, Content-Aware Fill, Free Transform), Image (mode, size, canvas, rotation, crop, trim, auto tone), Layer (styles, masks, clipping, arrange, merge), Select (subject, sky, color range, modify, refine edge), Filter (blur, sharpen, noise, stylize, other), Window (every panel). Panels: Properties (opacity, blend mode, locks, adjustment sliders, curves with histogram),
 Adjustments, Color, Navigator, Layers (thumbnails), Channels, Paths, History, and a Debug log (Ctrl+Shift+L).
 
+Also: Swatches, Gradients and Patterns panels, Free Transform (Ctrl+T) and transform controls, shape editing, character and
+paragraph settings of text, the layer style editor, masks and alpha channels as paint targets, Quick Mask, marching ants,
+Save and Load Selection, smart objects, several documents in tabs, files dropped on the window, a settings file and a French
+translation.
+
 ## Development
 
 A release build takes minutes (link-time optimisation over the whole engine). To iterate:
