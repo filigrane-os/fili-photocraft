@@ -4,7 +4,7 @@
 // recompiling), then in the ones embedded in the binary (i18n/ of the source tree). No catalog or no entry: English.
 // Language: FILI_LANG, else the choice of fili-lang when Filigrane has one ($XDG_STATE_HOME/filigrane/locale), else the
 // first set of LC_ALL, LC_MESSAGES, LANG ("fr_FR.UTF-8" -> fr; C, POSIX -> en).
-use std::{collections::HashMap, env, fmt::Display, fs, sync::OnceLock};
+use std::{collections::HashMap, env, fs, sync::OnceLock};
 
 // Catalogs compiled into the binary
 const EMBEDDED: [(&str, &str); 1] = [("fr", include_str!("../i18n/fr.json"))];
@@ -78,34 +78,10 @@ fn parse(text: &str) -> HashMap<String, String> {
 }
 
 pub fn tr(s: &str) -> &str {
-    catalog().get(s).map(String::as_str).unwrap_or(s)
+    catalog().get(s).map_or(s, String::as_str)
 }
 
-// Translated text with %1, %2... replaced by the arguments
-pub fn trf(s: &str, args: &[&dyn Display]) -> String {
-    let t = tr(s);
-    let mut out = String::with_capacity(t.len() + 16);
-    let mut chars = t.chars().peekable();
-    while let Some(c) = chars.next() {
-        match (c, chars.peek().and_then(|d| d.to_digit(10))) {
-            ('%', Some(n)) if n >= 1 && (n as usize) <= args.len() => {
-                chars.next();
-                out.push_str(&args[n as usize - 1].to_string());
-            }
-            _ => out.push(c),
-        }
-    }
-    out
-}
 
-// Number with d decimals and the separator of the language (key "@decimal" of the catalog)
-pub fn num(v: f64, d: usize) -> String {
-    let s = format!("{v:.d$}");
-    match catalog().get("@decimal") {
-        Some(sep) => s.replacen('.', sep, 1),
-        None => s,
-    }
-}
 
 // XDG data directories: $XDG_DATA_HOME (default ~/.local/share), then $XDG_DATA_DIRS (default /usr/local/share:/usr/share)
 fn data_dirs() -> Vec<std::path::PathBuf> {
@@ -125,12 +101,6 @@ mod tests {
         assert_eq!(c["Offline"], "Hors ligne");
         assert_eq!(c["a \"b\""], "é\n");
         assert_eq!(c["@decimal"], ",");
-    }
-
-    #[test]
-    fn english_without_catalog() {
-        assert_eq!(trf("Battery %1 %, %2", &[&66, &"x"]), "Battery 66 %, x");
-        assert_eq!(trf("100 % %3", &[&1]), "100 % %3");
     }
 
     #[test]

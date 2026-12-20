@@ -8,14 +8,14 @@ use photocraft_engine::doc::Document;
 pub struct Request {
     pub generation: u64,
     pub doc: Arc<Document>,
-    pub rect: (i32, i32, i32, i32),
+    pub rect: crate::view::Rect,
     pub w: u32,
     pub h: u32,
 }
 
 pub struct Frame {
     pub generation: u64,
-    pub rect: (i32, i32, i32, i32),
+    pub rect: crate::view::Rect,
     pub w: i32,
     pub h: i32,
     pub pixels: Vec<u8>,
@@ -28,12 +28,13 @@ pub fn composite(request: &Request) -> Frame {
     let (x0, y0, x1, y1) = request.rect;
     let rect = photocraft_engine::doc::Rect::new(x0, y0, x1, y1);
     let image = photocraft_compose::render_reduced_rect(&request.doc, rect, request.w, request.h).to_rgba8();
-    let opaque = image.pixels.chunks_exact(4).all(|p| p[3] == 255);
+    let opaque = image.pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
     Frame {
         generation: request.generation,
         rect: request.rect,
-        w: image.width as i32,
-        h: image.height as i32,
+        // At most the requested size (u32 from the view, well under i32::MAX); paint() checks the buffer against w x h
+        w: i32::try_from(image.width).unwrap_or(i32::MAX),
+        h: i32::try_from(image.height).unwrap_or(i32::MAX),
         pixels: image.pixels,
         opaque,
         ms: start.elapsed().as_millis(),
@@ -48,7 +49,8 @@ impl Renderer {
     /// `done` receives each frame on the render thread; the thread ends when it returns false
     pub fn start(done: impl Fn(Frame) -> bool + Send + 'static) -> Self {
         let slot = Arc::new((Mutex::new(None::<Request>), Condvar::new()));
-        let worker = slot.clone();
+        // The render thread shares the request slot
+        let worker = Arc::clone(&slot);
         std::thread::spawn(move || {
             loop {
                 let request = {

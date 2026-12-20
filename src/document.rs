@@ -1,4 +1,12 @@
 // The open image: a PhotoCraft session, with no Qt in here.
+// Pixel arithmetic: sizes and coordinates are those of the image (u32/i32 in the engine), channels 0..=255; the casts
+// between them and to floats are of bounded values
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
@@ -69,7 +77,7 @@ impl Document {
 
     /// The bounding box of the selection, `[x, y, width, height]` in pixels (None when nothing is selected)
     pub fn selection_bounds(&self) -> Option<[i32; 4]> {
-        let doc = self.session.as_ref().and_then(|s| s.active())?.doc.clone();
+        let doc = &self.session.as_ref().and_then(|s| s.active())?.doc;
         let r = doc.selection.as_ref()?.content_bounds();
         (r.width() > 0 && r.height() > 0).then(|| [r.x0, r.y0, r.width() as i32, r.height() as i32])
     }
@@ -77,7 +85,7 @@ impl Document {
     /// The edges of the selection as runs `[x0, y0, x1, y1]` in document pixels (horizontal or vertical, the mask thresholded at one half),
     /// for the marching ants. A big selection is read every few pixels so that the list stays short. Empty when nothing is selected.
     pub fn selection_outline(&self) -> Vec<[f32; 4]> {
-        let Some(doc) = self.session.as_ref().and_then(|s| s.active()).map(|s| s.doc.clone()) else { return Vec::new() };
+        let Some(doc) = self.session.as_ref().and_then(|s| s.active()).map(|s| &s.doc) else { return Vec::new() };
         let Some(mask) = doc.selection.as_ref() else { return Vec::new() };
         let b = mask.content_bounds();
         if b.width() == 0 || b.height() == 0 {
@@ -135,7 +143,7 @@ impl Document {
 
     /// The document for the render thread: the engine keeps it in an `Arc`, so this copies no pixels
     pub fn snapshot(&self) -> Option<Arc<EngineDocument>> {
-        self.session.as_ref().and_then(|s| s.active()).map(|state| state.doc.clone())
+        self.session.as_ref().and_then(|s| s.active()).map(|state| Arc::clone(&state.doc))
     }
 }
 
@@ -156,14 +164,14 @@ pub fn layer_thumbnails(doc: &EngineDocument, side: u32) -> Vec<(u64, u32, u32, 
                 // Box average: every source pixel lands in exactly one cell
                 let mut sum = vec![[0u32; 5]; (w * h) as usize];
                 for y in 0..full.height {
-                    let cy = (y as u64 * h as u64 / full.height as u64) as usize;
+                    let cy = (u64::from(y) * u64::from(h) / u64::from(full.height)) as usize;
                     for x in 0..full.width {
-                        let cx = (x as u64 * w as u64 / full.width as u64) as usize;
+                        let cx = (u64::from(x) * u64::from(w) / u64::from(full.width)) as usize;
                         let i = (y * full.width + x) as usize * 4;
-                        let a = full.pixels[i + 3] as u32;
+                        let a = u32::from(full.pixels[i + 3]);
                         let cell = &mut sum[cy * w as usize + cx];
-                        for c in 0..3 {
-                            cell[c] += full.pixels[i + c] as u32 * a;
+                        for (s, &p) in cell[..3].iter_mut().zip(&full.pixels[i..i + 3]) {
+                            *s += u32::from(p) * a;
                         }
                         cell[3] += a;
                         cell[4] += 1;
@@ -174,7 +182,7 @@ pub fn layer_thumbnails(doc: &EngineDocument, side: u32) -> Vec<(u64, u32, u32, 
                     let a = cell[3].max(1);
                     pixels.extend([(cell[0] / a) as u8, (cell[1] / a) as u8, (cell[2] / a) as u8, (cell[3] / cell[4].max(1)) as u8]);
                 }
-                out.push((layer.id.0 as u64, w, h, pixels));
+                out.push((layer.id.0, w, h, pixels));
             }
         }
     }
@@ -205,11 +213,11 @@ pub fn mask_thumbnails(doc: &EngineDocument, side: u32) -> Vec<(u64, u32, u32, V
             let (w, h) = (((fw as f32 * scale).round() as u32).max(1), ((fh as f32 * scale).round() as u32).max(1));
             let mut sum = vec![[0u32; 2]; (w * h) as usize];
             for y in 0..fh {
-                let cy = (y as u64 * h as u64 / fh as u64) as usize;
+                let cy = (u64::from(y) * u64::from(h) / u64::from(fh)) as usize;
                 for x in 0..fw {
-                    let cx = (x as u64 * w as u64 / fw as u64) as usize;
+                    let cx = (u64::from(x) * u64::from(w) / u64::from(fw)) as usize;
                     let cell = &mut sum[cy * w as usize + cx];
-                    cell[0] += full[(y * fw + x) as usize][0] as u32;
+                    cell[0] += u32::from(full[(y * fw + x) as usize][0]);
                     cell[1] += 1;
                 }
             }
@@ -218,7 +226,7 @@ pub fn mask_thumbnails(doc: &EngineDocument, side: u32) -> Vec<(u64, u32, u32, V
                 let v = (cell[0] / cell[1].max(1)) as u8;
                 pixels.extend([v, v, v, 255]);
             }
-            out.push((MASK_BIT | layer.id.0 as u64, w, h, pixels));
+            out.push((MASK_BIT | layer.id.0, w, h, pixels));
         }
     }
     let mut out = Vec::new();
@@ -231,7 +239,7 @@ pub fn layer_locks(doc: &EngineDocument) -> std::collections::HashMap<u64, Value
     fn walk(layers: &[photocraft_engine::doc::Layer], out: &mut std::collections::HashMap<u64, Value>) {
         for l in layers {
             let k = l.locks;
-            out.insert(l.id.0 as u64, json!({"transparency": k.transparency, "pixels": k.pixels, "position": k.position, "all": k.all}));
+            out.insert(l.id.0, json!({"transparency": k.transparency, "pixels": k.pixels, "position": k.position, "all": k.all}));
             if let Some(children) = l.children() {
                 walk(children, out);
             }
@@ -258,7 +266,7 @@ pub fn bmp(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
     out.extend([0u8; 4]); // BI_RGB
     out.extend((rgba.len() as u32).to_le_bytes());
     out.extend([0u8; 16]);
-    for p in rgba.chunks_exact(4) {
+    for p in rgba.as_chunks::<4>().0 {
         out.extend([p[2], p[1], p[0], p[3]]);
     }
     out
@@ -297,6 +305,7 @@ pub fn flat_layers(layers: &Value) -> Value {
 }
 
 /// Opens FILE, applies a curve, hides it, undoes: proves the engine works here, and times it
+#[allow(clippy::too_many_lines)] // one linear script of steps, each printed
 pub fn probe(file: &str) -> i32 {
     let mut doc = Document::default();
     let start = Instant::now();
@@ -411,11 +420,10 @@ pub fn probe(file: &str) -> i32 {
     println!("shape.info: {:?}", shape.and_then(|_| doc.query("shape.info", json!({}))).map(|v| v.to_string().chars().take(900).collect::<String>()));
     let moved = doc.query("path.moveAnchors", json!({"name": "layer", "layer": doc.detail()["layers"][0]["id"], "anchors": [[0, 1]], "move": [5, 5]}));
     println!("path.moveAnchors: {:?}", moved.map(|v| v.to_string().chars().take(200).collect::<String>()));
-    if let Ok(list) = doc.query("command.list", json!({})) {
-        if let Ok(path) = std::env::var("FILI_COMMANDS_OUT") {
+    if let Ok(list) = doc.query("command.list", json!({}))
+        && let Ok(path) = std::env::var("FILI_COMMANDS_OUT") {
             let _ = std::fs::write(path, list.to_string());
         }
-    }
     println!("history: {} applied {}", doc.history().0, doc.history().1);
     doc.undo();
     doc.undo();
@@ -423,7 +431,7 @@ pub fn probe(file: &str) -> i32 {
     for q in ["brush.presets.list", "type.fonts", "channel.list", "path.list", "swatches.list", "gradient.presets.list", "pattern.list"] {
         println!("{q}: {:?}", doc.query(q, json!({})).map(|v| v.to_string().chars().take(600).collect::<String>()));
     }
-    if changed && hidden && undone && tools_ok { 0 } else { 1 }
+    i32::from(!(changed && hidden && undone && tools_ok))
 }
 
 /// The selection tools and commands, then the ones that need pixels, on a fresh image
@@ -548,7 +556,7 @@ fn probe_menu(file: &str) -> bool {
             ok = false;
         }
     }
-    println!("saved copy: {} bytes", std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0));
+    println!("saved copy: {} bytes", std::fs::metadata(&out).map_or(0, |m| m.len()));
     let _ = std::fs::remove_file(out);
     let _ = std::fs::remove_dir_all(std::env::temp_dir().join("fili-photocraft-probe-layers"));
     ok
