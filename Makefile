@@ -3,6 +3,7 @@
 #   make          build the release binary
 #   make dev      build for development (no link-time optimisation), then `make run` (QML read from the source folders)
 #   make test     unit tests, the check of the bar menu and of the ctl catalog
+#   make check    clippy (pedantic, warnings are errors), then make test
 #   sudo make install          install under /usr/local (PREFIX=/usr for a system package)
 #   make install DESTDIR=pkg PREFIX=/usr      stage into a directory (packagers)
 #   make install-data PREFIX=~/.local         everything but the binary (launcher, icon, licences, what the shell reads)
@@ -21,7 +22,7 @@ TARGET_DIR ?= $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),target)
 QMAKE ?= $(firstword $(wildcard /usr/lib/qt6/bin/qmake6 /usr/lib64/qt6/bin/qmake6) $(shell command -v qmake6 qmake-qt6 2>/dev/null))
 export QMAKE
 
-.PHONY: all build dev run test test-tools install install-data uninstall
+.PHONY: all build dev run test check test-tools install install-data uninstall
 
 all: build
 
@@ -47,6 +48,10 @@ test:
 # Drives every tool of the window without a mouse (needs `make dev` first): scripts/test-tools.py
 test-tools:
 	python3 -I scripts/test-tools.py
+
+check:
+	$(CARGO) clippy --release --locked --all-targets -- -D warnings
+	$(MAKE) test
 
 install: build install-data
 	install -Dm755 $(TARGET_DIR)/release/fili-photocraft $(DESTDIR)$(BINDIR)/fili-photocraft

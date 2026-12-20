@@ -7,8 +7,6 @@ pub mod qobject {
         type QString = cxx_qt_lib::QString;
         include!("cxx-qt-lib/qpainter.h");
         type QPainter = cxx_qt_lib::QPainter;
-        include!("cxx-qt-lib/qsizef.h");
-        type QSizeF = cxx_qt_lib::QSizeF;
         include!(<QtQuick/QQuickPaintedItem>);
         type QQuickPaintedItem;
     }
@@ -202,8 +200,6 @@ pub mod qobject {
 
     unsafe extern "RustQt" {
         #[inherit]
-        fn size(self: &PhotoCanvas) -> QSizeF;
-        #[inherit]
         fn update(self: Pin<&mut PhotoCanvas>);
     }
 
@@ -255,11 +251,11 @@ fn remember_recent(path: &str) {
 }
 
 fn read_light() -> bool {
-    std::fs::read_to_string(state_dir().join("theme")).map(|t| t.trim() == "light").unwrap_or(false)
+    std::fs::read_to_string(state_dir().join("theme")).is_ok_and(|t| t.trim() == "light")
 }
 
 fn read_accent() -> String {
-    std::fs::read_to_string(state_dir().join("accent")).map(|t| t.trim().to_string()).unwrap_or_else(|_| "default".into())
+    std::fs::read_to_string(state_dir().join("accent")).map_or_else(|_| "default".into(), |t| t.trim().to_string())
 }
 
 /// Waits for changes in a directory (inotify, blocked on read: nothing wakes up while nothing changes) and calls `then`
@@ -267,17 +263,11 @@ fn read_accent() -> String {
 fn watch_dir(dir: PathBuf, then: impl Fn() -> bool + Send + 'static) {
     std::thread::spawn(move || {
         let _ = std::fs::create_dir_all(&dir);
-        let Ok(c) = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()) else { return };
-        let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
-        if fd < 0 || unsafe { libc::inotify_add_watch(fd, c.as_ptr(), libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE) } < 0 {
+        let Some(mut events) = crate::sys::inotify(&dir, libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE) else {
             return;
-        }
+        };
         let mut buf = [0u8; 4096];
-        loop {
-            if unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) } <= 0 || !then() {
-                return;
-            }
-        }
+        while matches!(std::io::Read::read(&mut events, &mut buf), Ok(n) if n > 0) && then() {}
     });
 }
 
@@ -357,6 +347,8 @@ fn spawn_quiet(command: &mut std::process::Command) -> Option<std::process::Chil
     command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().ok()
 }
 
+// QML invokables: cxx-qt exposes them as methods of the object, used or not
+#[expect(clippy::unused_self)]
 impl qobject::Fili {
     pub fn footer(&self) -> bool {
         theme::window_part("footer", &std::env::args().skip(1).collect::<Vec<_>>())
@@ -380,7 +372,7 @@ impl qobject::Fili {
     }
 
     pub fn logs(&self, since: i32) -> QString {
-        let (seq, entries) = crate::logs::since(since.max(0) as u64);
+        let (seq, entries) = crate::logs::since(u64::from(since.max(0).unsigned_abs()));
         QString::from(&json!({ "seq": seq, "entries": entries }).to_string())
     }
 
@@ -413,7 +405,7 @@ impl qobject::Fili {
         }
         let Some(mut child) = spawn_quiet(&mut cmd) else { return false };
         std::thread::spawn(move || {
-            let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+            let ok = child.wait().is_ok_and(|s| s.success());
             let (title, body) = if ok { ("PhotoCraft", format!("Batch finished: {output}")) } else { ("PhotoCraft", "Batch failed (see photocraft-cli batch)".to_string()) };
             let _ = std::process::Command::new("notify-send").args([title, &body]).status();
         });
@@ -477,7 +469,7 @@ impl qobject::Fili {
             ("Version", version),
             ("Engine", "PhotoCraft (MIT or Apache-2.0)".to_string()),
         ];
-        let json: Vec<String> = rows.iter().map(|(k, v)| format!("[{:?},{:?}]", k, v)).collect();
+        let json: Vec<String> = rows.iter().map(|(k, v)| format!("[{k:?},{v:?}]")).collect();
         QString::from(&format!("[{}]", json.join(",")))
     }
 
@@ -495,6 +487,8 @@ impl qobject::Fili {
 }
 
 #[derive(Default)]
+// Independent flags of the canvas state, not a state machine
+#[allow(clippy::struct_excessive_bools)]
 pub struct PhotoCanvasRust {
     doc: Document,
     view: View,
@@ -502,7 +496,7 @@ pub struct PhotoCanvasRust {
     frame: Option<Frame>,
     generation: u64,
     // What the last request asked for: a repaint that changes nothing composites nothing
-    last_request: Option<(u64, (i32, i32, i32, i32), u32, u32)>,
+    last_request: Option<(u64, crate::view::Rect, u32, u32)>,
     previewing: bool,
     preview_selects: bool,
     // The rows of the layers list without their pictures, the picture files made so far (layer id → URL) and which run made them
@@ -533,6 +527,8 @@ impl cxx_qt::Initialize for qobject::PhotoCanvas {
 // The QImage only borrows the pixels of the frame for the time of one paint
 extern "C" fn keep_pixels(_: *mut c_void) {}
 
+// QML invokables: cxx-qt exposes them as methods of the object, used or not
+#[expect(clippy::unused_self)]
 impl qobject::PhotoCanvas {
     /// Asks the render thread for what the view shows now
     fn schedule(mut self: Pin<&mut Self>) {
@@ -602,7 +598,7 @@ impl qobject::PhotoCanvas {
             r.history = QString::from(&json!({"names": names, "applied": applied, "snapshots": detail["snapshots"]}).to_string());
             r.selection = QString::from(&bounds.map(|b| format!("{b:?}")).unwrap_or_default());
             r.selection_outline = QString::from(&if bounds.is_some() { serde_json::to_string(&r.doc.selection_outline()).unwrap_or_default() } else { String::new() });
-            r.loaded = !detail.as_object().is_none_or(|o| o.is_empty());
+            r.loaded = !detail.as_object().is_none_or(serde_json::Map::is_empty);
             r.can_undo = detail["canUndo"].as_bool().unwrap_or(false);
             r.can_redo = detail["canRedo"].as_bool().unwrap_or(false);
         }
@@ -613,11 +609,12 @@ impl qobject::PhotoCanvas {
 
     /// The rows of the list with the pictures known so far
     fn publish_layers(mut self: Pin<&mut Self>) {
+        // A copy: the stored rows stay without the pictures, which change on their own
         let mut rows = self.rows.clone();
-        let locks = self.doc.snapshot().map(|d| crate::document::layer_locks(&d)).unwrap_or_default();
+        let mut locks = self.doc.snapshot().map(|d| crate::document::layer_locks(&d)).unwrap_or_default();
         for row in rows.as_array_mut().into_iter().flatten() {
-            if let Some(l) = row["id"].as_u64().and_then(|id| locks.get(&id)) {
-                row["locks"] = l.clone();
+            if let Some(l) = row["id"].as_u64().and_then(|id| locks.remove(&id)) {
+                row["locks"] = l;
             }
             if let Some(url) = row["id"].as_u64().and_then(|id| self.thumbs.get(&id)) {
                 row["thumbnail"] = serde_json::Value::String(url.clone());
@@ -653,7 +650,7 @@ impl qobject::PhotoCanvas {
             }
             let picture = photocraft_compose::thumbnail(&doc, 220);
             let nav = dir.join(format!("navigator-{run}.bmp"));
-            let nav = std::fs::write(&nav, crate::document::bmp(picture.width, picture.height, &picture.pixels)).ok().map(|_| format!("file://{}", nav.display()));
+            let nav = std::fs::write(&nav, crate::document::bmp(picture.width, picture.height, &picture.pixels)).ok().map(|()| format!("file://{}", nav.display()));
             let _ = qt.queue(move |mut canvas| {
                 if canvas.thumb_run == run {
                     canvas.as_mut().rust_mut().navigator = QString::from(&nav.unwrap_or_default());
@@ -690,12 +687,14 @@ impl qobject::PhotoCanvas {
 
     pub fn save_in_place(mut self: Pin<&mut Self>, path: &QString) {
         let params = serde_json::json!({ "path": path.to_string(), "overwrite": true });
-        let result = self.as_mut().rust_mut().doc.execute("file.saveACopy", params).map(|_| self.as_mut().rust_mut().doc.mark_saved());
+        let result = self.as_mut().rust_mut().doc.execute("file.saveACopy", params).map(|()| self.as_mut().rust_mut().doc.mark_saved());
         self.refresh(result.err());
     }
 
     pub fn curve_samples(&self, points: &QString) -> QString {
         let pairs: Vec<[f64; 2]> = serde_json::from_str(&points.to_string()).unwrap_or_default();
+        // 0..=255 scaled to 0..=1: f32 is precise enough for a curve point
+        #[allow(clippy::cast_possible_truncation)]
         let points: Vec<CurvePoint> = pairs.iter().map(|p| CurvePoint { input: (p[0] / 255.0) as f32, output: (p[1] / 255.0) as f32 }).collect();
         let samples = photocraft_compose::adjust::curve_samples::<129>(&points);
         QString::from(&serde_json::to_string(&samples).unwrap_or_else(|_| "[]".into()))
@@ -777,28 +776,34 @@ impl qobject::PhotoCanvas {
         let image = photocraft_compose::thumbnail(&doc, 400);
         let channel = channel.to_string();
         let mut bins = [0u32; 256];
-        for p in image.pixels.chunks_exact(4) {
+        for p in image.pixels.as_chunks::<4>().0 {
             if p[3] == 0 {
                 continue;
             }
             let v = match channel.as_str() {
-                "red" => p[0] as u32,
-                "green" => p[1] as u32,
-                "blue" => p[2] as u32,
-                _ => (p[0] as u32 * 299 + p[1] as u32 * 587 + p[2] as u32 * 114) / 1000,
+                "red" => u32::from(p[0]),
+                "green" => u32::from(p[1]),
+                "blue" => u32::from(p[2]),
+                _ => (u32::from(p[0]) * 299 + u32::from(p[1]) * 587 + u32::from(p[2]) * 114) / 1000,
             };
             bins[v.min(255) as usize] += 1;
         }
         // The tallest bin would flatten the rest: the graph is scaled to the 99th percentile
         let mut sorted = bins;
         sorted.sort_unstable();
-        let top = (sorted[252] as f32).max(1.0);
-        let values: Vec<f32> = bins.iter().map(|&b| (b as f32 / top).min(1.0)).collect();
+        // Bars of a graph: f32 precision is plenty for a count of pixels
+        #[allow(clippy::cast_precision_loss)]
+        let values: Vec<f32> = {
+            let top = (sorted[252] as f32).max(1.0);
+            bins.iter().map(|&b| (b as f32 / top).min(1.0)).collect()
+        };
         QString::from(&json!(values).to_string())
     }
 
     pub fn pixel_at(&self, x: f64, y: f64) -> QString {
         let Some(doc) = self.doc.snapshot() else { return QString::default() };
+        // `as` saturates: a point far off the image stays off it
+        #[allow(clippy::cast_possible_truncation)]
         let (x, y) = (x.floor() as i32, y.floor() as i32);
         let b = doc.bounds();
         if x < b.x0 || y < b.y0 || x >= b.x1 || y >= b.y1 {
@@ -825,7 +830,7 @@ impl qobject::PhotoCanvas {
     /// The history keeps the states already applied: going back is undoing down to the one asked for
     pub fn history_goto(mut self: Pin<&mut Self>, index: i32) {
         let (names, _) = self.doc.history();
-        let last = names.as_array().map_or(0, Vec::len) as i32 - 1;
+        let last = i32::try_from(names.as_array().map_or(0, Vec::len)).unwrap_or(i32::MAX) - 1;
         for _ in index.max(0)..last {
             self.as_mut().rust_mut().doc.undo();
         }
@@ -866,16 +871,22 @@ impl qobject::PhotoCanvas {
     /// Qt calls it with a painter that is active for the whole call.
     pub unsafe fn paint(self: Pin<&mut Self>, painter: *mut qobject::QPainter) {
         let Some(frame) = &self.frame else { return };
-        if frame.w <= 0 || frame.h <= 0 || frame.pixels.len() < (frame.w * frame.h * 4) as usize {
+        // Sizes in usize: w * h * 4 overflows an i32 from 23 megapixels
+        let (Ok(w), Ok(h)) = (usize::try_from(frame.w), usize::try_from(frame.h)) else { return };
+        if w == 0 || h == 0 || w.checked_mul(h).and_then(|n| n.checked_mul(4)).is_none_or(|n| frame.pixels.len() < n) {
             return;
         }
+        // SAFETY: Qt passes a valid painter, or null (handled by as_mut), active and not aliased for the whole call
         let Some(painter) = (unsafe { painter.as_mut() }) else { return };
+        // SAFETY: the QPainter is owned by Qt and never moved while we hold it
         let mut painter = unsafe { Pin::new_unchecked(painter) };
         let (x0, y0, x1, y1) = frame.rect;
-        let a = self.view.to_item(x0 as f64, y0 as f64);
-        let b = self.view.to_item(x1 as f64, y1 as f64);
-        let (left, top) = (a.0.round() as i32, a.1.round() as i32);
-        let target = QRect::new(left, top, b.0.round() as i32 - left, b.1.round() as i32 - top);
+        let a = self.view.to_item(f64::from(x0), f64::from(y0));
+        let b = self.view.to_item(f64::from(x1), f64::from(y1));
+        // Item coordinates on screen: `as` saturates, far outside the item is still outside
+        #[allow(clippy::cast_possible_truncation)]
+        let (left, top, right, bottom) = (a.0.round() as i32, a.1.round() as i32, b.0.round() as i32, b.1.round() as i32);
+        let target = QRect::new(left, top, right - left, bottom - top);
         if !frame.opaque {
             // Transparency: the usual checkerboard, only where the image is
             const CELL: i32 = 10;
@@ -885,7 +896,7 @@ impl qobject::PhotoCanvas {
                 for col in 0..=(w / CELL) {
                     let (cw, ch) = (CELL.min(w - col * CELL), CELL.min(h - row * CELL));
                     if cw > 0 && ch > 0 {
-                        let cell = QRectF::new((left + col * CELL) as f64, (top + row * CELL) as f64, cw as f64, ch as f64);
+                        let cell = QRectF::new(f64::from(left + col * CELL), f64::from(top + row * CELL), f64::from(cw), f64::from(ch));
                         painter.as_mut().fill_rect(&cell, if (row + col) % 2 == 0 { &light } else { &dark });
                     }
                 }
@@ -893,7 +904,8 @@ impl qobject::PhotoCanvas {
         }
         // Pixels stay square from 200 %, so that they can be read
         painter.as_mut().set_render_hint(QPainterRenderHint::SmoothPixmapTransform, self.view.zoom() < 2.0);
-        // SAFETY: the pixels outlive `image`, dropped at the end of this call, and are tightly packed RGBA8
+        // SAFETY: the pixels outlive `image`, dropped at the end of this call, and are tightly packed RGBA8 (length checked
+        // above)
         let image = unsafe { QImage::from_raw_parts(frame.pixels.as_ptr(), frame.w, frame.h, QImageFormat::Format_RGBA8888, keep_pixels, std::ptr::null_mut()) };
         painter.as_mut().draw_image(&target, &image);
     }

@@ -1,5 +1,12 @@
 // Where the image sits in the canvas: zoom, centre and the part of the document to composite. Pure arithmetic, no Qt.
 
+// Coordinates and sizes are pixels of the document, which the engine keeps in i32: the f64 -> i32/u32 casts below are of
+// values clamped to the document or to the screen, so they never truncate in practice
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+
+/// A rectangle of the document as (x0, y0, x1, y1)
+pub type Rect = (i32, i32, i32, i32);
+
 pub const MIN_ZOOM: f64 = 0.01;
 pub const MAX_ZOOM: f64 = 32.0;
 
@@ -106,18 +113,18 @@ impl View {
         self.cy = axis(self.cy, self.doc_h, self.item_h);
     }
 
-    pub fn to_item(&self, x: f64, y: f64) -> (f64, f64) {
+    pub fn to_item(self, x: f64, y: f64) -> (f64, f64) {
         let zoom = self.zoom();
         ((x - self.cx) * zoom + self.item_w / 2.0, (y - self.cy) * zoom + self.item_h / 2.0)
     }
 
-    pub fn to_doc(&self, x: f64, y: f64) -> (f64, f64) {
+    pub fn to_doc(self, x: f64, y: f64) -> (f64, f64) {
         let zoom = self.zoom();
         ((x - self.item_w / 2.0) / zoom + self.cx, (y - self.item_h / 2.0) / zoom + self.cy)
     }
 
     /// The visible part of the document (x0, y0, x1, y1), and the size to composite it at: device pixels, at most 1:1
-    pub fn visible(&self) -> Option<((i32, i32, i32, i32), u32, u32)> {
+    pub fn visible(&self) -> Option<(Rect, u32, u32)> {
         let (a, b) = (self.to_doc(0.0, 0.0), self.to_doc(self.item_w, self.item_h));
         let x0 = a.0.floor().max(0.0) as i32;
         let y0 = a.1.floor().max(0.0) as i32;
@@ -127,8 +134,8 @@ impl View {
             return None;
         }
         let scale = (self.zoom() * self.dpr).min(1.0);
-        let w = ((x1 - x0) as f64 * scale).ceil().max(1.0) as u32;
-        let h = ((y1 - y0) as f64 * scale).ceil().max(1.0) as u32;
+        let w = (f64::from(x1 - x0) * scale).ceil().max(1.0) as u32;
+        let h = (f64::from(y1 - y0) * scale).ceil().max(1.0) as u32;
         Some(((x0, y0, x1, y1), w, h))
     }
 }
